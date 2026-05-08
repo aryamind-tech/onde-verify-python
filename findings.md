@@ -1,0 +1,205 @@
+# Findings — Python cross-implementation verifier (prompt 09.06)
+
+This file records every spec ambiguity, implementation discrepancy, and
+divergence-between-implementations encountered while building the Python
+cross-impl verifier. Per the prompt's anti-pattern rule, findings are logged
+here rather than auto-resolved.
+
+Each finding is dated and references the spec section + code path.
+
+---
+
+## F-1 — Chain-hash preimage algorithm contradicts itself across spec docs (2026-05-08) — RESOLVED 2026-05-08
+
+**Resolution:** OWP_SPECIFICATION.md patched to v1.0.1 (prompt 09.06.1). §5.1
+now reproduces v3.0 §3.3 verbatim with cross-reference, and the
+self-contradictory "length-implicit, no framing" prose is removed. The Phase
+0 conformance gate re-ran post-patch: both golden vectors PASS preimage_hex
+AND expected_hash byte-exact. No code change, no `.owp` wire format change.
+See OWP_SPECIFICATION.md Appendix C changelog v1.0.1.
+
+**Severity:** Critical (would cause cross-impl divergence on any non-trivial event).
+
+**Discovered while:** reading `onde-verify/OWP_SPECIFICATION.md` v1.0.0 §5.1 in
+preparation for Phase 1 of 09.06.
+
+**Two contradictory specifications of the canonical event-hash preimage exist:**
+
+### (a) `onde/docs/onde_technical_spec_v3.0.md` §3.3 (committed 2026-05-08)
+
+```
+preimage = parent_hash                                  (32 raw bytes)
+        ‖ hlc                                           (8 bytes,  big-endian signed int64)
+        ‖ schema_hash                                   (32 raw bytes)
+        ‖ producer_key_fingerprint                      (32 raw bytes)
+        ‖ intended_after_total_bytes                    (4 bytes,  big-endian signed int32, value = N × 32)
+        ‖ intended_after[0..N-1]                        (N × 32 raw bytes, concatenated)
+        ‖ payload_length                                (4 bytes,  big-endian signed int32)
+        ‖ payload                                       (payload_length raw bytes)
+```
+
+This algorithm matches `io.onde.protocol.chain.HashComputer.preimage(...)` byte-for-byte
+(verified via Phase 0 conformance gate of 09.06: both golden vectors PASS preimage_hex
+AND expected_hash byte-exact).
+
+### (b) `onde-verify/OWP_SPECIFICATION.md` v1.0.0 §5.1
+
+```
+preimage(event) =
+    parent_hash               (32 bytes, raw)
+ || hlc                       (8 bytes, big-endian int64)
+ || schema_hash               (32 bytes, raw)
+ || producer_key_fingerprint  (32 bytes, raw — SHA-256 of SPKI DER)
+ || payload                   (variable, raw event bytes)
+ || intended_after            (variable; concatenation of zero or more 32-byte hashes)
+```
+
+with this self-description: *"This preimage is fixed-order, length-implicit (lengths are
+derived from the surrounding event encoding, not embedded), and avoids any varint or
+framing."*
+
+### The contradictions
+
+1. **Field order.** OWP §5.1 puts `payload` BEFORE `intended_after`. v3.0 §3.3 (and
+   `HashComputer`) puts `intended_after` BEFORE `payload`. Different field order produces
+   different bytes; SHA-256 over different bytes produces different hashes; the chain
+   doesn't link.
+
+2. **Length encoding.** OWP §5.1 says preimage is "length-implicit" with no embedded
+   length prefixes. v3.0 §3.3 (and `HashComputer`) embeds 4-byte big-endian length
+   prefixes for both `intended_after_total_bytes` and `payload_length`. Different framing
+   produces different bytes.
+
+For any event with non-empty `intended_after` OR non-empty `payload`, the two algorithms
+produce different preimages and therefore different chain hashes. Vector A (genesis,
+empty `intended_after`, 11-byte payload) would already diverge under OWP §5.1 because
+of the missing `payload_length` prefix.
+
+### Which is correct?
+
+**v3.0 §3.3 / `HashComputer`.** Confirmed by Phase 0 PASS against the golden vectors
+in `tests/fixtures/canonical-vectors.json` (committed in 09.04). The Java reference is
+the live implementation; the v3.0 spec accurately documents it; the golden vectors
+verified the documentation byte-by-byte against the algorithm.
+
+`OWP_SPECIFICATION.md` §5.1 is **stale documentation** that pre-dates the actual
+implementation. Its "length-implicit, no framing" description is also a self-contradiction
+in current code, since `HashComputer` does embed 4-byte length prefixes.
+
+### Why pure `.owp` verification is unaffected
+
+OWP_SPECIFICATION.md §5.1 paragraph 1 acknowledges: *"The `.owp` format itself transports
+already-computed hashes (anchors, leaf hashes inside `merkle_paths`), so verifiers that
+consume only `.owp` files do not need to recompute chain hashes from event payloads."*
+
+Per OWP §7's 17-step verification procedure, an `.owp`-only verifier never invokes the
+§5.1 preimage. The Merkle reconstruction (step 13) operates on transported leaf hashes;
+the proof signature (step 16) covers fields 1–8 of the protobuf envelope, not raw event
+preimages.
+
+**Therefore Phase 1 of 09.06 (build the .owp verifier) can proceed under v3.0 §3.3 as
+the canonical preimage**, and OWP §5.1's stale algorithm is a finding that does NOT
+block the verifier work.
+
+### Resolution path (for spec patch, NOT pre-emptive fix)
+
+Recommended: **update `onde-verify/OWP_SPECIFICATION.md` §5.1** to match the v3.0
+§3.3 algorithm verbatim. The "frozen for v1 launch" claim on OWP_SPECIFICATION.md doesn't
+apply to §5.1 because §5.1 was already wrong at v1.0.0 publication; correcting an
+error is a patch (1.0.0 → 1.0.1), not a breaking change. The Java implementation
+doesn't change; the `.owp` wire format doesn't change; only the documentation prose
+aligns with reality.
+
+Alternative: **mark OWP_SPECIFICATION.md §5.1 as "informational summary; see v3.0 §3.3
+for the normative byte layout"** and remove the inaccurate "length-implicit, no framing"
+claim. Less invasive but leaves a confusing inline summary.
+
+Either alternative requires a separate prompt; this finding is logged for spec
+patch and does not block 09.06 Phase 1. Verifier code in this repository follows
+v3.0 §3.3 (and `HashComputer`) — verified against the golden corpus.
+
+
+## F-2 — OWP §4.3 / §7 step 13: which leaf seeds the path reconstruction? (2026-05-08)
+
+**Severity:** Major (forces verifier behaviour to be conventional rather than
+spec-defined for the full-audit base case).
+
+**Discovered while:** writing the Phase 1 Python verifier orchestrator and
+running the end-to-end fixture (`test_end_to_end_valid_owp_passes`).
+
+### The ambiguity
+
+OWP_SPECIFICATION.md §4.3 says of `chain_proof.merkle_paths`:
+
+> "one path per non-genesis anchor that links it to the previous anchor's
+> chain via **the proof of the leaf attached at that snapshot point**"
+
+OWP §7 step 13 says:
+
+> "Parse merkle_paths[i-1] as a sequence of 33-byte steps. Reconstruct root
+> using §5.2 algorithm. Compare with anchors[i]."
+
+§5.2's reconstruction algorithm takes a `leaf_hash` and a sibling path. **§7
+step 13 does not specify what `leaf_hash` to pass.** Three plausible
+readings:
+
+1. The previous anchor: `leaf_hash = anchors[i-1]`. (My initial implementation.)
+2. Some specific event hash at the boundary — unspecified by the OWP spec.
+3. Skip reconstruction for paths that are too short to anchor anything (zero
+   steps).
+
+For the single-segment full-audit case — **OWP §8.1 Vector A explicitly
+prescribes this shape**: `anchors = [genesis, segment_root]`,
+`merkle_paths = [empty]` — interpretation (1) gives a wrong answer (the
+reconstruction returns `genesis` against expected `segment_root`).
+
+### Existing decision: D26 already noted this
+
+`onde/docs/SPEC_DECISIONS.md` D26 records this as a known spec gap from week
+5 (Prompt 05.02 / 05.03):
+
+> "OWP_SPECIFICATION.md §4.3 says merkle_paths[i-1] 'links' anchors[i] to
+> the previous anchor's chain via 'the proof of the leaf attached at that
+> snapshot point', but §7 step 13 is silent about which leaf seeds the path
+> reconstruction. For the single-segment, full-audit Native Mode case
+> (anchors = [genesis, segment_root]), no snapshot leaf exists, and the
+> §5.2 reconstruction is undefined. Native Mode v1 emits merkle_paths =
+> [empty] and full_audit = true; the verifier (Prompt 05.03) treats the
+> full-audit base case as 'no path reconstruction; trust comes from the
+> signature alone'. … A future spec amendment should clarify §4.3 / §7
+> step 13 for the full-audit base case."
+
+D26's resolution: skip empty-path reconstruction in the verifier. The Python
+implementation here does the same — empty path entries SKIP step 13 with
+attribution explaining the spec gap. Cross-impl conformance commitment:
+"Java and Python both SKIP the empty-path full-audit case."
+
+### Resolution path (for spec patch, NOT pre-emptive fix)
+
+Recommended OWP_SPECIFICATION.md §1.0.1 patch:
+
+1. **§4.3** — clarify what "the leaf attached at that snapshot point" means
+   in the multi-segment case. Best candidate based on the Java code is "the
+   chain head event of the prior snapshot" (i.e. an event whose chain hash
+   reconstructs through merkle_paths[i-1] to anchors[i]).
+2. **§7 step 13** — explicitly prescribe: "if `merkle_paths[i-1]` is the
+   empty byte string, skip reconstruction and rely on §7 step 16 signature
+   verification as the only integrity check for this anchor segment;
+   otherwise reconstruct using §5.2 with leaf = [the leaf source clarified
+   in §4.3]."
+3. **§8.1 Vector A** — add an explicit note that the empty-path case is the
+   intended canonical encoding for single-segment full-audit proofs.
+
+The Python verifier's current behaviour (skip empty path with explicit trace
+attribution) is a one-line tighten-up away from any of the candidate spec
+fixes, so this finding does not block Phase 2 corpus generation. It IS the
+kind of cross-impl-surfaced ambiguity 09.06 is designed to catch.
+
+### Cross-impl harness implication (for Phase 2 design)
+
+When Phase 2 generates the tampering corpus, every tampering procedure that
+relies on Merkle reconstruction must use a multi-segment .owp where the
+paths are non-empty. The single-segment full-audit base case can still be
+in the valid corpus (it's the canonical Vector A shape), but any tampering
+that flips bytes inside a Merkle path needs ≥2-segment input or the
+tampering doesn't trigger any check.
