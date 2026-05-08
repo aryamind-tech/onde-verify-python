@@ -97,14 +97,15 @@ PY_STEP_TO_JAVA_AXIS: dict[str, str | None] = {
 
 
 # Verdict equivalence. The OWP §7 contract is a 2-state PASS/FAIL output;
-# Java's VerificationReport.Result has a 3rd ERROR state for "verification
-# couldn't complete structurally" (e.g. embedded public key didn't load,
-# fingerprint mismatch detected before signature). Per OWP §7's 2-state
-# contract, ERROR ≡ FAIL — both mean "did not PASS." See finding F-4.
+# both Java and Python verifiers now report 2-state public results
+# (Java's collapse landed in F-4(a)). The "ERROR" entry is retained
+# defensively in case an older verifier binary surfaces — it maps to
+# FAIL like FAILED. Once the Java CLI jar build is rebuilt post-F-4(a)
+# the ERROR branch is dead code; harmless to keep for back-compat.
 def normalize_verdict(verdict: str | None) -> str:
     if verdict == "VERIFIED" or verdict == "PASS":
         return "PASS"
-    if verdict in ("FAILED", "ERROR", "FAIL"):
+    if verdict in ("FAILED", "FAIL", "ERROR"):
         return "FAIL"
     return verdict or "UNKNOWN"
 
