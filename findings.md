@@ -454,3 +454,88 @@ restart: load checkpoint + replay the tail since checkpoint. Reduces worst
 case from O(N) to O(K).
 
 Logged per D43 / Q3 resolution. Out of scope for prompt 09.06.5.
+
+
+## F-8 — Follower-side ProducerContext could emit follower-signed lifecycle events (2026-05-08) — RESOLVED 2026-05-08
+
+**Severity:** Major (would cause primary/follower chain divergence on
+rotation during replication-receive).
+
+**Discovery:** during 09.06.5 Step 1 implementation. The initial wiring
+auto-installed the SegmentRotation lifecycle emitter inside
+`ProducerContext.open(...)`, which is used for both primary and follower
+contexts. A follower whose local segment fills during replication-receive
+would emit a follower-signed lifecycle event, while the primary's
+canonical lifecycle event (signed with the primary's key) arrives via
+replication separately — producing two competing lifecycle events at the
+same boundary and breaking chain canonicality.
+
+**Resolution:** `ProducerContext.open` no longer installs the emitter.
+A new public method `enableLifecycleEmission()` is called explicitly:
+
+  - `OndeNodeServer.start()` (primary path) calls it immediately after
+    opening the producer.
+  - `BackupNodeServiceImpl.promote()` calls it as part of the promotion
+    sequence, BEFORE flipping the `promoted` flag (so any post-promotion
+    client write that races in finds the emitter installed).
+  - Followers never call it — they receive lifecycle events through
+    replication and persist them like any regular event.
+
+The defensive `ReplicationException` thrown when a follower-side rotation
+unexpectedly emitted a lifecycle event was removed (now structurally
+unreachable: followers cannot install the emitter via supported paths).
+If the invariant is violated by misconfiguration, the underlying
+`SegmentRotationOccurredException` propagates as `IOException` — surfaces
+loudly rather than silently retrying.
+
+**Tests:**
+  - `followerDoesNotEmitLifecycleOnLocalRotation` — primary emits N
+    lifecycle events; follower receives and persists exactly the same
+    set, no follower-side injections.
+  - `promoteInstallsLifecycleEmitter` — pre-emitter writes do NOT produce
+    lifecycle events; post-emission writes DO.
+
+See onde-store commit `c864378`.
+
+
+## C-1 — Commercial-tier README BUSL prose drift (RESOLVED 2026-05-08)
+
+**Severity:** Minor (documentation drift; LICENSE files were already
+correct).
+
+**Discovery:** during 09.04 Phase 4-8 finalisation. Three commercial-tier
+repos (`onde-adapters`, `onde-connect`, `onde-contracts`) had README
+License sections still referencing the historical BUSL 1.1 licensing
+plan despite their `LICENSE` files having been correctly updated to
+proprietary commercial during 09.03.
+
+**Resolution:** README License sections updated to drop the residual
+BUSL reference. Now match the proprietary commercial language already
+in the LICENSE files. Verified zero remaining "BUSL" / "Business Source
+License" / "BSL" matches in any of the three READMEs.
+
+Per-repo commits:
+  - onde-adapters `c293d3a`
+  - onde-connect `0318690`
+  - onde-contracts `06a3395`
+
+
+---
+
+## Resolution status summary (current as of 2026-05-08)
+
+| Finding | Status | Resolution reference |
+|---------|--------|----------------------|
+| F-1 | RESOLVED | 09.06.1 — OWP §5.1 patched to v1.0.1 |
+| F-2 | RESOLVED | 09.06.5 — D43.2 R3 lock + D26 single-segment-skip preserved |
+| F-3 | RESOLVED | onde-verify `a3576b0` — canonical CBOR encoder switch |
+| F-4(a) | RESOLVED | onde-verify `cd359aa` — Java public Result collapsed to 2-state |
+| F-4(b) | RESOLVED | 09.06 Phase 3 — harness `PY_STEP_TO_JAVA_AXIS` mapping landed |
+| F-5 | RESOLVED | 09.06.5 — D43 implementation lands the multi-segment-Merkle code path that F-5 anticipated |
+| F-6 | RESOLVED | 09.06.5 — spec author selected R3 |
+| F-7 | DEFERRED | Per D43.4 rationale; revisit on customer signal, not pre-launch |
+| F-8 | RESOLVED | onde-store `c864378` — follower contexts no longer install emitter |
+| C-1 | RESOLVED | Per-repo commits across onde-adapters / onde-connect / onde-contracts |
+
+Zero blocking findings open. 09.07 alignment audit is now a verification
+pass rather than a remediation effort.
