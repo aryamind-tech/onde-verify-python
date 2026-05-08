@@ -256,3 +256,80 @@ side to address as a producer-side patch (separate from the v3.0 spec or
 OWP_SPECIFICATION.md prose). When fixed, the Java unit-test suite should
 add a regression assertion that emitted `.owp` files start with `0xa<N>`
 (definite-length map) at byte 4.
+
+
+## F-4 — Java verifier emits 3-state result enum; OWP §7 specifies 2-state PASS/FAIL (2026-05-08)
+
+**Severity:** Minor (semantic-equivalence finding; harness handles, no behaviour change required).
+
+**Discovered while:** running the Phase 3 cross-validation harness on T09 and T13
+(producer-fingerprint mismatch fixtures).
+
+### The discrepancy
+
+OWP_SPECIFICATION.md §7 specifies the verifier output contract:
+
+> "Output is exactly one of `PASS`, `FAIL(reason, attribution)`."
+
+This is a **2-state** contract. Conforming verifiers emit one of two
+verdicts.
+
+The Java reference verifier's `io.onde.verify.VerificationReport.Result`
+enum has **three** states:
+
+```java
+public enum Result {
+    VERIFIED,
+    FAILED,
+    ERROR
+}
+```
+
+`ERROR` is used when "verification couldn't complete structurally" — for
+example, the embedded public-key PEM didn't load, or the declared
+fingerprint didn't match the SHA-256 of the SPKI DER. T09 and T13 both
+trigger `ERROR` because they tamper the producer identity.
+
+The CLI maps both `FAILED` and `ERROR` to exit code 1, so command-line
+consumers don't see the difference. The JSON output, however, surfaces
+`"result": "ERROR"` distinct from `"result": "FAILED"`.
+
+### Why it doesn't break cross-impl conformance
+
+OWP §7's contract is that conforming verifiers agree on PASS/FAIL for
+identical input. Java's `FAILED` and `ERROR` both mean "did not PASS,"
+which Python represents as `FAIL`. The Phase 3 cross-impl harness
+normalises both Java verdicts to `FAIL` for comparison purposes
+(`tools/run_cross_impl.py:normalize_verdict`); this matches the OWP §7
+2-state contract. With the normalisation in place, all 25 fixtures
+produce full agreement on verdict + axis + attribution.
+
+### Resolution path (for spec patch and Java cleanup)
+
+Two paths, neither blocking 09.06 Phase 3 completion:
+
+1. **Spec patch** — OWP_SPECIFICATION.md §7 could acknowledge that
+   conforming verifiers MAY internally distinguish "verification failed"
+   from "verification could not complete," but MUST present a single
+   non-PASS verdict to external consumers. The exit-code contract
+   already does this; the JSON `result` field is the only place the
+   distinction leaks.
+
+2. **Java cleanup** — collapse `Result.ERROR` into `Result.FAILED`. The
+   subdivision is internal to the Java implementation; external
+   conformance treats them identically. This would simplify the
+   `result` JSON surface without losing diagnostic information (the
+   `failure.check` and `failure.reason` fields already carry the
+   "structural" vs "verification" distinction).
+
+This finding does NOT block Phase 3. The harness handles the verdict
+normalisation explicitly; cross-impl conformance is established for
+the 25-fixture corpus.
+
+### Cross-impl mapping note
+
+Java reports six axis categories: `file_format`, `producer_identity`,
+`schema_references`, `chain_integrity`, `merkle_inclusion`, `signature`.
+Python emits 16 step IDs (per :mod:`onde_verify.trace`). The mapping is
+in `tools/run_cross_impl.py:PY_STEP_TO_JAVA_AXIS` — a structural
+many-to-one. No spec issue; documented for future implementers.
