@@ -79,10 +79,28 @@ def test_truncated_map_raises() -> None:
         read_map(b"\xa1\x61")  # claims 1 pair, key starts but is incomplete
 
 
-def test_indefinite_length_rejected() -> None:
-    # 0xbf = major type 5, info 31 (indefinite-length map). MUST be rejected.
-    with pytest.raises(CborError, match="indefinite-length"):
-        read_map(b"\xbf\xff")
+def test_indefinite_length_accepted() -> None:
+    """OWP §3.2: verifiers MUST accept any RFC 8949 valid encoding, including
+    indefinite-length. The Java producer currently emits indefinite-length
+    headers (finding F-3); regardless, the verifier accepts both forms."""
+    # 0xbf = indefinite-length map; immediate 0xff = break byte → empty map.
+    result, end = read_map(b"\xbf\xff")
+    assert result == {}
+    assert end == 2
+
+
+def test_indefinite_length_with_pairs() -> None:
+    """Indefinite-length map with one pair: text 'v' → uint 1, then break."""
+    buf = b"\xbf\x61\x76\x01\xff"
+    result, end = read_map(buf)
+    assert result == {"v": 1}
+    assert end == len(buf)
+
+
+def test_indefinite_length_truncated_rejected() -> None:
+    """Indefinite-length map without trailing break byte must be rejected."""
+    with pytest.raises(CborError, match="break byte"):
+        read_map(b"\xbf\x61\x76\x01")  # missing 0xff break
 
 
 def test_non_text_key_rejected() -> None:

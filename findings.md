@@ -203,3 +203,56 @@ paths are non-empty. The single-segment full-audit base case can still be
 in the valid corpus (it's the canonical Vector A shape), but any tampering
 that flips bytes inside a Merkle path needs ≥2-segment input or the
 tampering doesn't trigger any check.
+
+
+## F-3 — Java producer emits non-canonical (indefinite-length) CBOR header (2026-05-08)
+
+**Severity:** Minor (producer-side spec violation; verifiers MUST accept either form).
+
+**Discovered while:** running the Phase 1 Python verifier against the existing
+`vector_a.owp` reference fixture (in `onde-verify-wasm/tests/fixtures/`).
+
+### The discrepancy
+
+OWP_SPECIFICATION.md §3.2 states:
+
+> Producers MUST emit canonical CBOR (RFC 8949 §4.2.1): keys in shortest
+> form, **definite-length map encoding**, no indefinite-length items inside
+> the header.
+
+The Java reference producer (`io.onde.verify.gen.OwpFileWriter` and the
+`OwpFixture` test helper used to generate `vector_a.owp`) emits **indefinite-
+length** CBOR maps. Byte 4 of `vector_a.owp` is `0xbf` — major type 5, info
+31 (indefinite-length map marker), terminated with the `0xff` break byte —
+not the canonical `0xa5` (definite-length, 5 entries).
+
+### Why it doesn't break verification
+
+OWP §3.2 also states:
+
+> Verifiers MUST accept any RFC 8949 valid encoding, but MUST treat a non-
+> canonical header as advisory only — the canonical signing scope (§5.3)
+> operates on the payload bytes, not the header bytes, so header re-encoding
+> does not invalidate the file.
+
+So even though the Java producer is non-conformant against the producer-side
+MUST, the verifier-side MUST is "accept either form." The Python verifier
+was previously rejecting indefinite-length (test `test_indefinite_length_rejected`
+asserted that behaviour), which was a Python verifier bug. **Fix applied
+2026-05-08:** `cbor_reader.read_map()` now accepts both forms; the test was
+flipped to `test_indefinite_length_accepted`.
+
+### Recommended Java-side resolution
+
+The Java producer should switch to definite-length CBOR encoding to be fully
+spec-conformant. Likely culprit: a CBOR library default (Jackson, Bouncycastle,
+or hand-rolled) that emits indefinite-length when the entry count is known.
+Switching to canonical encoding is a one-line config change in most CBOR
+libraries.
+
+This finding does NOT block Phase 2 of 09.06 — every existing real fixture
+verifies cleanly under the spec-conformant verifier. Recorded for the Java
+side to address as a producer-side patch (separate from the v3.0 spec or
+OWP_SPECIFICATION.md prose). When fixed, the Java unit-test suite should
+add a regression assertion that emitted `.owp` files start with `0xa<N>`
+(definite-length map) at byte 4.

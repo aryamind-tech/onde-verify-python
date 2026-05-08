@@ -19,16 +19,21 @@ Implements the subset of RFC 8949 needed to parse the `.owp` CBOR header:
   * Major type 0 (unsigned int, 0..2^64-1)
   * Major type 2 (byte string)
   * Major type 3 (text string, UTF-8)
-  * Major type 5 (map)
+  * Major type 5 (map) — both definite-length AND indefinite-length
 
-The header is a definite-length map whose keys are text strings (per
-``OWP_SPECIFICATION.md`` §3.2) and whose values are unsigned ints, byte
-strings, or text strings. Indefinite-length items are NOT supported — the
-spec says producers MUST emit canonical CBOR, so indefinite-length encoding
-in a header is non-compliant.
+Per ``OWP_SPECIFICATION.md`` §3.2:
 
-Hand-rolled rather than using ``cbor2`` so that the implementation force-reads
-the spec — the prompt's stated value-add for the cross-impl verifier.
+  * Producers MUST emit canonical CBOR (definite-length, keys in shortest
+    form). The Java reference producer currently emits indefinite-length
+    headers (finding F-3); this is a producer non-conformance issue.
+  * Verifiers MUST accept any RFC 8949 valid encoding — including
+    indefinite-length. Header non-canonicity is advisory; the file is still
+    valid because §5.3 signature scope is the protobuf payload, not the
+    header.
+
+This reader therefore accepts both encodings; callers that want to surface
+producer non-canonicity as a warning can re-encode and diff. Hand-rolled
+rather than using ``cbor2`` so the implementation force-reads the spec.
 """
 
 from __future__ import annotations
@@ -86,23 +91,41 @@ def _read_argument(buf: bytes, off: int, info: int) -> tuple[int, int]:
             raise CborError("truncated 8-byte CBOR argument")
         return int.from_bytes(buf[off:off + 8], "big"), off + 8
     if info == 31:
-        raise CborError("indefinite-length CBOR not allowed in OWP header")
+        # Indefinite-length marker. Caller (read_map) handles this when
+        # appropriate; a leaf value reaching this point is an error.
+        raise CborError("indefinite-length item where definite-length expected")
     raise CborError(f"reserved CBOR info value {info}")
 
 
 def read_map(buf: bytes, off: int = 0) -> tuple[dict[str, Any], int]:
-    """Read a CBOR definite-length map at ``buf[off]``. Returns ``(dict, next_off)``.
+    """Read a CBOR map (definite OR indefinite length) at ``buf[off]``.
 
-    Map keys are required to be text strings (per OWP §3.2). Values may be
-    unsigned ints, byte strings, or text strings; nested maps and arrays are
-    NOT supported in this reader because the OWP header schema does not use
-    them.
+    Returns ``(dict, next_off)``. Map keys are required to be text strings
+    (per OWP §3.2). Values may be unsigned ints, byte strings, or text
+    strings; nested maps and arrays are NOT supported in this reader because
+    the OWP header schema does not use them.
+
+    Indefinite-length maps (initial byte 0xbf) are terminated by the "break"
+    byte (0xff). Per RFC 8949 §3.2.2, key-value pairs follow the initial
+    byte until break.
     """
     mt, info, off = _read_initial(buf, off)
     if mt != _MT_MAP:
         raise CborError(f"expected CBOR map (major type 5), got major type {mt}")
-    n_pairs, off = _read_argument(buf, off, info)
     out: dict[str, Any] = {}
+    if info == 31:
+        # Indefinite-length: read pairs until the 0xff break byte.
+        while True:
+            if off >= len(buf):
+                raise CborError("truncated indefinite-length map (no break byte)")
+            if buf[off] == 0xFF:
+                return out, off + 1
+            key, off = _read_value(buf, off)
+            if not isinstance(key, str):
+                raise CborError(f"non-text-string CBOR map key: {key!r}")
+            value, off = _read_value(buf, off)
+            out[key] = value
+    n_pairs, off = _read_argument(buf, off, info)
     for _ in range(n_pairs):
         key, off = _read_value(buf, off)
         if not isinstance(key, str):
