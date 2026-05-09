@@ -1,7 +1,7 @@
 {
   "summary": {
-    "fixtures": 25,
-    "full_agreements": 25,
+    "fixtures": 28,
+    "full_agreements": 28,
     "disagreements": 0
   },
   "axis_mapping": {
@@ -135,6 +135,72 @@
     },
     {
       "fixture": "V06-witness-demo-events-76-to-100.owp",
+      "kind": "valid",
+      "python": {
+        "verdict": "VERIFIED",
+        "step_id": null,
+        "axis": null,
+        "attribution": null
+      },
+      "java": {
+        "verdict": "VERIFIED",
+        "axis": null,
+        "attribution": null,
+        "reason": null
+      },
+      "agreement": {
+        "verdict_match": true,
+        "axis_match": true,
+        "attribution_match": true,
+        "full_agreement": true
+      }
+    },
+    {
+      "fixture": "V07-multi-segment-2.owp",
+      "kind": "valid",
+      "python": {
+        "verdict": "VERIFIED",
+        "step_id": null,
+        "axis": null,
+        "attribution": null
+      },
+      "java": {
+        "verdict": "VERIFIED",
+        "axis": null,
+        "attribution": null,
+        "reason": null
+      },
+      "agreement": {
+        "verdict_match": true,
+        "axis_match": true,
+        "attribution_match": true,
+        "full_agreement": true
+      }
+    },
+    {
+      "fixture": "V08-multi-segment-3.owp",
+      "kind": "valid",
+      "python": {
+        "verdict": "VERIFIED",
+        "step_id": null,
+        "axis": null,
+        "attribution": null
+      },
+      "java": {
+        "verdict": "VERIFIED",
+        "axis": null,
+        "attribution": null,
+        "reason": null
+      },
+      "agreement": {
+        "verdict_match": true,
+        "axis_match": true,
+        "attribution_match": true,
+        "full_agreement": true
+      }
+    },
+    {
+      "fixture": "V09-multi-segment-5.owp",
       "kind": "valid",
       "python": {
         "verdict": "VERIFIED",
@@ -341,7 +407,7 @@
         "attribution": "ProducerIdentity.key_fingerprint"
       },
       "java": {
-        "verdict": "ERROR",
+        "verdict": "FAILED",
         "axis": "producer_identity",
         "attribution": "ProducerIdentity.key_fingerprint",
         "reason": "key_fingerprint does not match SHA-256 of embedded SPKI DER"
@@ -407,7 +473,7 @@
         "attribution": "ProducerIdentity.key_fingerprint"
       },
       "java": {
-        "verdict": "ERROR",
+        "verdict": "FAILED",
         "axis": "producer_identity",
         "attribution": "ProducerIdentity.key_fingerprint",
         "reason": "key_fingerprint does not match SHA-256 of embedded SPKI DER"

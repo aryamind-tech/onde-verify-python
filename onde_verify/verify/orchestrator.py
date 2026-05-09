@@ -305,40 +305,50 @@ def _step_merkle_reconstruct(proof: owp_proof.OndeWitnessProof, t: Trace) -> boo
         return False
     # Per OWP §7 step 13: reconstruct anchors[i] from merkle_paths[i-1].
     #
-    # SPEC AMBIGUITY (finding F-2 / D26): OWP §4.3 says the path "links"
-    # anchors[i] to the previous anchor's chain via "the proof of the leaf
-    # attached at that snapshot point", but §7 step 13 is silent about WHICH
-    # leaf seeds the path reconstruction. For the single-segment full-audit
-    # case (Native Mode v1 default, OWP §8.1 Vector A shape: anchors =
-    # [genesis, segment_root], merkle_paths = [empty]), no snapshot leaf
-    # exists and the §5.2 reconstruction is undefined.
+    # Two encoding shapes per OWP §5.2 + D43.8 (multi-segment leaf-prefix):
+    #   - Empty path: SKIP (single-segment full-audit base case per
+    #     SPEC_DECISIONS.md D26 / D43.5; trust signature alone). Vector A
+    #     canonical shape.
+    #   - Non-empty path: [32-byte leaf hash][33-byte sibling step]*. Parse
+    #     leaf prefix, walk the steps, compare against anchors[i] (= the
+    #     segment root for the segment whose boundary event the leaf names,
+    #     per D43.2 R3 + boundary-event clarification).
     #
-    # Per D26 resolution: "verifier treats the full-audit base case as no
-    # path reconstruction; trust comes from the signature alone." This Python
-    # verifier implements that semantics: empty path → SKIP this step.
-    #
-    # When a future spec patch nails down the leaf source for non-trivial
-    # paths, this branch tightens up. For now the cross-impl conformance
-    # commitment is "Java and Python both SKIP the empty-path full-audit
-    # case." Any tampering test that relies on Merkle reconstruction must
-    # use a path with at least one step (multi-segment chain).
+    # Pre-D43.8 the seed for non-empty reconstruction was anchors[i-1]
+    # (interpretation 1 of finding F-2). D43.8 supersedes that: the leaf is
+    # carried in the path bytes themselves, and the comparison target is
+    # anchors[i]. See onde-verify v1.0.2 changelog.
     for i in range(1, len(cp.anchors)):
         path = cp.merkle_paths[i - 1]
         if path == b"":
             t.skip(
                 f"13_MERKLE_RECONSTRUCT_{i}",
                 f"anchors[{i}]",
-                "empty path (full-audit base case; trust from signature) — see finding F-2",
+                "empty path (full-audit base case; trust from signature) — D26 / D43.5",
             )
             continue
-        # For non-empty paths, the leaf is the previous anchor per the spec's
-        # "links anchors[i] to the previous anchor's chain" framing. This
-        # remains potentially ambiguous (D26) but matches the only concrete
-        # path interpretation OWP §5.2 admits.
-        leaf = cp.anchors[i - 1]
+        # D43.8: at least 32 bytes (leaf prefix); remaining bytes a multiple
+        # of 33 (sibling steps).
+        if len(path) < 32:
+            return t.step(
+                f"13_MERKLE_RECONSTRUCT_{i}",
+                False,
+                f"anchors[{i}]",
+                "path shorter than 32-byte leaf prefix (D43.8)",
+            )
+        step_bytes = len(path) - 32
+        if step_bytes % 33 != 0:
+            return t.step(
+                f"13_MERKLE_RECONSTRUCT_{i}",
+                False,
+                f"anchors[{i}]",
+                f"step bytes {step_bytes} after leaf prefix not multiple of 33 (D43.8)",
+            )
+        leaf = path[:32]
+        steps = path[32:]
         expected = cp.anchors[i]
         try:
-            ok = merkle.verify_anchor(leaf, path, expected)
+            ok = merkle.verify_anchor(leaf, steps, expected)
         except merkle.MerkleError as e:
             return t.step(
                 f"13_MERKLE_RECONSTRUCT_{i}",
