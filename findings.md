@@ -498,6 +498,51 @@ loudly rather than silently retrying.
 See onde-store commit `c864378`.
 
 
+## F-9 — `OndeNodeServer.start()` throws on `tlsEnabled=true` (RESOLVED 2026-05-08)
+
+**Severity:** High (production deployments cannot enable transport-layer mTLS
+even though the only thing missing was the wiring).
+
+**Discovered while:** auditing v3.0 §13.10 in preparation for prompt 09.10.
+The week-2 placeholder at
+`io.onde.store.OndeNodeServer.start` threw `IllegalStateException("TLS
+support is not yet wired up — set tlsEnabled=false for dev or wait for the
+mTLS prompt")` whenever `OndeNodeServerConfig.tlsEnabled()` was true. This
+was a deliberate safety guard so production deployments wouldn't silently
+launch unencrypted, but it also blocked them from launching encrypted.
+
+**Resolution:** 09.10 ships full mTLS per D46 (D46.1–D46.9). The throw is
+removed; `start()` now:
+
+1. Loads or generates a self-signed ECDSA P-256 X.509 cert at
+   `{dataDir}/keys/node.crt` per D46.1.
+2. Opens the chain-backed node-trust log under `{dataDir}/node-trust/log.dat`
+   per D46.3 and rebuilds `NodeTrustStore` from replay.
+3. Builds Netty `SslContext` via `MtlsHandshake` (custom `X509TrustManager`
+   that consults the trust store + invokes `TrustEstablishmentPolicy` on
+   unknown peers).
+4. Configures the gRPC server with mTLS via
+   `NettyServerBuilder.sslContext(...)` (wrapped through
+   `GrpcSslContexts.configure` for ALPN + HTTP/2).
+
+Preflight failures surface as
+`IOException("mTLS preflight failed for node {nodeId} — check that
+{dataDir}/keys/ is writable and any existing node.crt/node.key are valid
+PEM-encoded ECDSA P-256: {cause}")` — clear, actionable, never the generic
+`IllegalStateException` of the placeholder.
+
+When `tlsEnabled=false`, plaintext gRPC is still supported (development
+only) but a stderr warning fires so operators don't accidentally launch
+unencrypted in production.
+
+**Tests:** 5 new `OndeNodeServerTlsTest` cases covering generate-on-first-
+start, reuse-on-restart, fail-loud-on-malformed-key, custom-TlsConfig, and
+plaintext-fallback. Full store-server suite green at 372/372.
+
+See onde-store commit `0624d7c` (D46.8 wire-up); D46.1–D46.9 in
+`onde/docs/SPEC_DECISIONS.md`.
+
+
 ## C-1 — Commercial-tier README BUSL prose drift (RESOLVED 2026-05-08)
 
 **Severity:** Minor (documentation drift; LICENSE files were already
@@ -535,6 +580,7 @@ Per-repo commits:
 | F-6 | RESOLVED | 09.06.5 — spec author selected R3 |
 | F-7 | DEFERRED | Per D43.4 rationale; revisit on customer signal, not pre-launch |
 | F-8 | RESOLVED | onde-store `c864378` — follower contexts no longer install emitter |
+| F-9 | RESOLVED | 09.10 — D46.8 throw-on-tlsEnabled fix + full mTLS wire-up |
 | C-1 | RESOLVED | Per-repo commits across onde-adapters / onde-connect / onde-contracts |
 
 Zero blocking findings open. 09.07 alignment audit is now a verification
@@ -554,3 +600,21 @@ pass rather than a remediation effort.
   the v0.1.0 §13.9 "Aggregation runtime" deferral. T13 CRDT gossip
   layer remains out of scope. End-to-end §T11 §12.1 payment workflow
   test passes against both `DeduplicationIndex` impls.
+- **09.09 (query index, D45)** — closed 2026-05-09. v3.0.3 spec increment
+  shipping the embedded RocksDB query index with three filter primitives
+  (`eventType+time`, `schemaHash+time`, `seq range`), public
+  `QueryBuilder`/`QueryResult` API, `IndexEntry` lifecycle event, and the
+  `onde query` CLI subcommand. Closes the v0.1.0 §13.7 "Event query
+  index" deferral. 1000-event corpus query correctness verified across
+  all primitives.
+- **09.10 (node-to-node mTLS, D46)** — closed 2026-05-08. v3.0.4 spec
+  increment shipping ECDSA P-256 self-signed X.509 certs per node
+  (D46.1), `TrustEstablishmentPolicy` PUBLIC strategy + TOFC default
+  (D46.2), trust-store-as-Onde-log substrate with three new lifecycle
+  events (D46.3), cert rotation with retire TTL (D46.5), cert
+  auto-revoke on expiry (D46.6 — improvement over v2.3 which lacked
+  expiry handling), compromise revocation via chain-as-revocation-list
+  (D46.7), `OndeNodeServer.start()` throw-on-tlsEnabled fix (D46.8,
+  resolves F-9). CLI commands `onde rotate-node-key`, `onde trust
+  list-nodes`, `onde trust revoke-node`, `onde cluster join` ship
+  alongside. Closes the v0.1.0 §13.10 "Node-to-node mTLS" deferral.
