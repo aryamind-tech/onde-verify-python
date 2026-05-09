@@ -539,3 +539,18 @@ Per-repo commits:
 
 Zero blocking findings open. 09.07 alignment audit is now a verification
 pass rather than a remediation effort.
+
+## Prompt-completion log
+
+- **09.06.5 (multi-segment Merkle, D43)** — closed 2026-05-09. v3.0.1
+  spec increment with full backward compatibility (D43.5 byte-identity);
+  cross-impl harness 28/28 full agreement.
+- **09.08 (aggregation runtime, D44)** — closed 2026-05-09. v3.0.2 spec
+  increment shipping `ReorderBuffer` interface + Caffeine impl,
+  `DeduplicationIndex` interface with Store-backed and Embedded impls,
+  `AggregationPartial` lifecycle event, `Ordering.CAUSAL` /
+  `Ordering.AGGREGATION` consumer runtimes,
+  `IdempotencyTokenDeriver`, `AnomalyEmittingEvictionPolicy`. Closes
+  the v0.1.0 §13.9 "Aggregation runtime" deferral. T13 CRDT gossip
+  layer remains out of scope. End-to-end §T11 §12.1 payment workflow
+  test passes against both `DeduplicationIndex` impls.
