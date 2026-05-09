@@ -708,6 +708,56 @@ See onde-store commit (this prompt's single commit on that repo) and
 onde commit (spec patch).
 
 
+## 09.02 — WASM verifier cross-compatibility (RESOLVED 2026-05-09 via 09.02.1)
+
+**Severity:** Validation-gate cross-impl item; pre-09.07 alignment audit blocker.
+
+**Status before 09.02.1:** PARTIAL. The Java verifier and Python verifier were
+already exercised against the shared 28-fixture corpus
+(`tests/corpus/{valid,tampered}/`) by `tools/run_cross_impl.py` /
+`.github/workflows/cross-impl-harness.yml` (shipped in 09.06 / 09.06.5,
+28/28 full agreement). The third independent implementation — the WASM
+verifier in `onde-verify-wasm` — had only Rust unit tests against three
+hand-generated fixtures (`tests/cross_compat.rs`); it was NOT exercised
+against the canonical 28-fixture corpus, leaving D-CC1's three-way
+agreement invariant unproven.
+
+**Resolution.** Prompt 09.02.1 closes the gap end-to-end:
+
+- **D-CC1..D-CC4** logged in `onde/docs/SPEC_DECISIONS.md` (three-way
+  conformance, corpus-stays-in-onde-verify-python, Node.js target,
+  customer-facing trust statement).
+- **WASM Node.js conformance harness** (`onde-verify-wasm/tests/conformance/conformance.js`)
+  loads the shared corpus + `expected.json` and asserts byte-identical
+  PASS/FAIL via the same axis-translation + attribution-normalisation
+  logic as `tools/run_cross_impl.py`.
+- **D43.8 leaf-prefix port** in `onde-verify-wasm/src/verifier.rs` —
+  the Phase-2 first run of the harness exposed a real WASM gap on
+  V07/V08/V09 (the multi-segment fixtures introduced by 09.06.5). The
+  WASM verifier predated D43.8 and seeded its Merkle walk with
+  `chain.anchors[i-1]` instead of the 32-byte leaf prefix per
+  OWP_SPECIFICATION v1.0.2 §5.2. Phase-3 ports the Java logic 1:1.
+  Conformance after the fix: 28/28.
+- **CI workflow** in `onde-verify-wasm/.github/workflows/wasm-conformance.yml`
+  runs the harness on every push + PR (additive to the existing
+  `cross-impl-harness.yml`; both green = three-way agreement enforced).
+- **Customer-facing statement** in `onde-verify/README.md`
+  ("Cross-implementation compatibility" section, after Quickstart).
+- **Spec patch** v3.0.6.1 → v3.0.7 with new §7.7 subsection,
+  Appendix B D-CC row, Appendix D entry.
+
+This finding was discovered via the validation-gate / 09.07 alignment-audit
+preparation (the same audit that surfaced 09.11 deviations 3 and 5);
+09.02.1 is the dedicated closure prompt.
+
+Per-repo commits (local-only per operator override; no push):
+
+- onde meta — D-CC decisions + spec v3.0.7 patch
+- onde-verify-wasm — Phase 2 wrapper + Phase 3 verifier patch + Phase 4 CI workflow
+- onde-verify — Phase 5 README cross-compat section
+- onde-verify-python — this findings.md entry
+
+
 ## C-1 — Commercial-tier README BUSL prose drift (RESOLVED 2026-05-08)
 
 **Severity:** Minor (documentation drift; LICENSE files were already
@@ -749,6 +799,7 @@ Per-repo commits:
 | M1  | RESOLVED | 09.11 — D47 annotation runtime ships; §6.2 prose rewritten |
 | 09.11 deviation 3 | RESOLVED | 09.11.0a — Spring Boot starter shipped as separate sibling repo (D47.4 revised) |
 | 09.11 deviation 5 | RESOLVED | 09.11.1 — `CasStore` triple-aware CAS + `StoreBackedChainHeadStore` persists full ChainHead triple (D47.3 amendment, v3.0.6.1) |
+| 09.02 | RESOLVED | 09.02.1 — WASM third leg of cross-impl harness (D-CC1..D-CC4, v3.0.7); 28/28 three-way agreement; Phase-3 D43.8 leaf-prefix port closes pre-existing WASM verifier gap |
 | C-1 | RESOLVED | Per-repo commits across onde-adapters / onde-connect / onde-contracts |
 
 Zero blocking findings open. 09.07 alignment audit is now a verification
@@ -830,3 +881,25 @@ pass rather than a remediation effort.
   methods; no changes needed in `onde-sdk-java-core` or
   `onde-sdk-java-pro`. Local-only commits. See the new "09.11
   deviation 5" RESOLVED entry above for the resolution detail.
+- **09.02.1 (WASM cross-impl conformance)** — closed 2026-05-09.
+  v3.0.7 spec increment shipping the WASM third leg of the cross-impl
+  harness (D-CC1..D-CC4). Phase 2 added a Node.js conformance wrapper
+  in `onde-verify-wasm/tests/conformance/conformance.js` that consumes
+  `wasm-pack build --target nodejs --features wasm` output and asserts
+  byte-identical PASS/FAIL against the shared 28-fixture corpus in
+  `tests/corpus/{valid,tampered}/`. The Phase-2 first run produced
+  25/28 passes; V07/V08/V09 (the multi-segment fixtures introduced in
+  09.06.5) failed at `merkle_inclusion / ChainProof.merkle_paths[0]`
+  because the WASM verifier predated D43.8 (OWP_SPECIFICATION v1.0.2
+  leaf-prefix path encoding). Phase 3 ported the Java leaf-prefix
+  logic 1:1 from `OwpVerifier.java:200..266` into
+  `onde-verify-wasm/src/verifier.rs`; conformance is now 28/28. Phase
+  4 added `.github/workflows/wasm-conformance.yml` running the harness
+  on every push/PR (additive to the existing
+  `cross-impl-harness.yml`). Phase 5 added a customer-facing
+  "Cross-implementation compatibility" section to
+  `onde-verify/README.md` per D-CC4. Phase 6 added §7.7 to the spec +
+  D-CC row in Appendix B + Appendix D entry. Local-only commits per
+  operator override (no push). The three-way agreement invariant of
+  D-CC1 is now PROVEN against the shared corpus: WASM, Java, and
+  Python produce byte-identical PASS/FAIL on every fixture.
