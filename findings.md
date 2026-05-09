@@ -498,6 +498,45 @@ loudly rather than silently retrying.
 See onde-store commit `c864378`.
 
 
+## M1 — §6.2 "annotations are declarative markers" prose contradicts shipped runtime (RESOLVED 2026-05-08)
+
+**Severity:** Medium (documentation-only — annotations always drove a runtime;
+the prose was wrong).
+
+**Discovered while:** auditing v3.0 §6.2 in preparation for prompt 09.11. The
+pre-09.11 §6.2 prose described `@OndeProducer` / `@OndeConsumer` as "thin
+adapters" / "useful for IDE tooling", which contradicted both the shipped
+`@OndeAggregationProducer` runtime (D44.6 / 09.08) and the broader runtime
+that 09.11 was about to ship.
+
+**Resolution:** prompt 09.11 ships D47 (the annotation runtime for
+`@OndeProducer` + extended `@OndeConsumer`) and rewrites §6.2 to document
+the actual runtime. Annotations now correctly described as driving:
+
+* `@OndeProducer` → `OndeRuntime.invokeProducer` → `ProducerInvoker`
+  (D47.1; distinct from `AggregationProducerProcessor` per Phase 0
+  reconnaissance).
+* `@OndeConsumer` → extended `ConsumerDispatcher` (D47.2; EXTENDED from
+  09.08, not duplicated; wires `ConsumerCheckpointer` and emits
+  `consumer.error` on uncaught exceptions).
+* `@OndeAggregationProducer` → `AggregationProducerProcessor` (D44.6 /
+  09.08, unchanged).
+
+Persistence interfaces `ChainHeadStore` + `ConsumerCheckpointer` placed in
+`onde-sdk-java-core` (D47.3 cycle-break, mirrors 09.08 D44.4
+`DeduplicationIndex` placement) so onde-store can host the Store-backed
+implementations without breaking the dependency layering.
+
+Phase 8 of 09.11 ships an `AnnotationVsDirectApiByteIdentityTest` proving
+the runtime is a thin wrapper over `HashComputer` — the annotation path
+produces byte-identical chain hashes to the direct-API path for the same
+envelope inputs.
+
+See onde-sdk-java-pro commits `ab279d0` (ProducerInvoker + OndeRuntime),
+`44c1dc8` (extended ConsumerDispatcher), `925426d` (byte-identity test);
+onde commit `788f5df` (§6.2 rewrite + D47 in Appendix B + v3.0.5 changelog).
+
+
 ## F-9 — `OndeNodeServer.start()` throws on `tlsEnabled=true` (RESOLVED 2026-05-08)
 
 **Severity:** High (production deployments cannot enable transport-layer mTLS
@@ -581,6 +620,7 @@ Per-repo commits:
 | F-7 | DEFERRED | Per D43.4 rationale; revisit on customer signal, not pre-launch |
 | F-8 | RESOLVED | onde-store `c864378` — follower contexts no longer install emitter |
 | F-9 | RESOLVED | 09.10 — D46.8 throw-on-tlsEnabled fix + full mTLS wire-up |
+| M1  | RESOLVED | 09.11 — D47 annotation runtime ships; §6.2 prose rewritten |
 | C-1 | RESOLVED | Per-repo commits across onde-adapters / onde-connect / onde-contracts |
 
 Zero blocking findings open. 09.07 alignment audit is now a verification
@@ -618,3 +658,17 @@ pass rather than a remediation effort.
   resolves F-9). CLI commands `onde rotate-node-key`, `onde trust
   list-nodes`, `onde trust revoke-node`, `onde cluster join` ship
   alongside. Closes the v0.1.0 §13.10 "Node-to-node mTLS" deferral.
+- **09.11 (annotation runtime, D47)** — closed 2026-05-08. v3.0.5 spec
+  increment shipping the `@OndeProducer` runtime (`ProducerInvoker`,
+  D47.1, distinct from `AggregationProducerProcessor`), the extended
+  `@OndeConsumer` dispatcher (D47.2, with `ConsumerCheckpointer` +
+  error reporter for `consumer.error` lifecycle events),
+  `ChainHeadStore` + `ConsumerCheckpointer` interfaces in core (D47.3
+  cycle-break mirroring D44.4), `OndeAnnotationRegistrar` Spring
+  helper (D47.4 deviation — full multi-module starter post-v0.1.0),
+  reflection default + opt-in compile-time scanner (D47.5), and the
+  `ProducerRegistered` + `ConsumerError` lifecycle events. Resolves
+  M1. Phase 8 byte-identity test proves the annotation runtime is a
+  thin wrapper over `HashComputer`, never a parallel implementation.
+  Used spec slot v3.0.5 because v3.0.4 was already taken by 09.10
+  (deviation from prompt's stated "v3.0.3 → v3.0.4").
