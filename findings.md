@@ -582,6 +582,64 @@ See onde-store commit `0624d7c` (D46.8 wire-up); D46.1–D46.9 in
 `onde/docs/SPEC_DECISIONS.md`.
 
 
+## 09.11 deviation 3 — Spring Boot starter deferred to v0.1.1 (RESOLVED 2026-05-09)
+
+**Severity:** Low (the deferred starter was a packaging-and-discovery
+ergonomic for Spring Boot consumers; the underlying
+`OndeAnnotationRegistrar` shipped in 09.11 and Spring users could wire
+it manually via a small `@Configuration` class).
+
+**Origin:** prompt 09.11 D47.4 deviation. The original 09.11 v3 draft
+specified `onde-sdk-java-pro-spring-boot-starter` as a sibling Maven
+module; the 09.11 execution shipped the manual-`@Configuration` recipe
+on `OndeAnnotationRegistrar`'s javadoc instead, deferring the full
+starter to a v0.1.1 follow-up to keep the v0.1.0 surface free of
+Spring transitive dependencies.
+
+**Resolution:** prompt 09.11.0a closes the deviation by shipping the
+starter as a **separate sibling repository** rather than a sibling
+Maven module:
+
+* New repo: `aryamind-tech/onde-sdk-java-pro-spring-boot-starter`
+* Maven coordinate: `io.onde:onde-sdk-java-pro-spring-boot-starter`
+  (private channel per spec §10.3)
+* License: proprietary commercial (matches `onde-sdk-java-pro`)
+
+Separate-repo placement (vs sibling-module) preserves the dependency
+hygiene that motivated the 09.11 deviation: non-Spring users of
+`onde-sdk-java-pro` never see Spring transitively. D47.4 sub-decisions
+D47.4.1–D47.4.4 cover the auto-configuration contract, `OndeProperties`
+schema, license-boundary preservation, and private-channel
+distribution.
+
+The starter ships:
+
+* `OndeAutoConfiguration` (Spring Boot 3.x `@AutoConfiguration`) wiring
+  `OndeRuntime`, `OndeAnnotationRegistrar`, and the
+  `OndeBeanPostProcessor` that auto-registers
+  `@OndeProducer` / `@OndeConsumer` / `@OndeAggregationProducer` beans.
+* `OndeProperties` (record) bound under prefix `onde.*`.
+* `OndeMetricsActuatorEndpoint` (`@ConditionalOnClass`-guarded, only
+  loads when Spring Boot Actuator is on the classpath).
+* `SampleProducerApp` + integration test demonstrating end-to-end
+  wiring through the Spring path.
+
+The cross-path byte-identity proof between the annotation runtime and
+the direct API already ships in
+`onde-sdk-java-pro`'s `AnnotationVsDirectApiByteIdentityTest` (09.11
+Phase 8); re-running it through the Spring wiring is a follow-up
+documented in the starter's `EXECUTION_NOTES.md`.
+
+See onde-sdk-java-pro-spring-boot-starter commits `eacba53` (initial
+scaffold), `cb4ee0b` (OndeAutoConfiguration + collaborator beans),
+`a6d1c19` (BeanPostProcessor tests), `e797183` (OndeProperties tests),
+`f833675` (actuator endpoint tests), `176a036` (sample app +
+integration test), `1b9ce2f` (comprehensive README); onde-sdk-java-pro
+commit `b8982ec` (README cross-reference); onde commits `d65749a`
+(D47.4 revised in SPEC_DECISIONS.md + Appendix A) and `5d74e3d`
+(v3.0.5 → v3.0.6 spec patch).
+
+
 ## C-1 — Commercial-tier README BUSL prose drift (RESOLVED 2026-05-08)
 
 **Severity:** Minor (documentation drift; LICENSE files were already
@@ -606,7 +664,7 @@ Per-repo commits:
 
 ---
 
-## Resolution status summary (current as of 2026-05-08)
+## Resolution status summary (current as of 2026-05-09)
 
 | Finding | Status | Resolution reference |
 |---------|--------|----------------------|
@@ -621,6 +679,7 @@ Per-repo commits:
 | F-8 | RESOLVED | onde-store `c864378` — follower contexts no longer install emitter |
 | F-9 | RESOLVED | 09.10 — D46.8 throw-on-tlsEnabled fix + full mTLS wire-up |
 | M1  | RESOLVED | 09.11 — D47 annotation runtime ships; §6.2 prose rewritten |
+| 09.11 deviation 3 | RESOLVED | 09.11.0a — Spring Boot starter shipped as separate sibling repo (D47.4 revised) |
 | C-1 | RESOLVED | Per-repo commits across onde-adapters / onde-connect / onde-contracts |
 
 Zero blocking findings open. 09.07 alignment audit is now a verification
@@ -672,3 +731,20 @@ pass rather than a remediation effort.
   thin wrapper over `HashComputer`, never a parallel implementation.
   Used spec slot v3.0.5 because v3.0.4 was already taken by 09.10
   (deviation from prompt's stated "v3.0.3 → v3.0.4").
+- **09.11.0a (Spring Boot starter, D47.4 revised)** — closed
+  2026-05-09. v3.0.6 spec increment closing 09.11 deviation 3 by
+  shipping `onde-sdk-java-pro-spring-boot-starter` as a separate
+  sibling repository (`aryamind-tech/onde-sdk-java-pro-spring-boot-starter`,
+  Maven coordinate `io.onde:onde-sdk-java-pro-spring-boot-starter`).
+  Provides `OndeAutoConfiguration` (Spring Boot 3.x
+  `@AutoConfiguration`), `OndeProperties` bound under prefix
+  `onde.*`, `OndeBeanPostProcessor` for auto-discovery of
+  `@OndeProducer` / `@OndeConsumer` / `@OndeAggregationProducer`
+  beans, and `OndeMetricsActuatorEndpoint` exposed at
+  `/actuator/onde` when Spring Boot Actuator is on the classpath.
+  Separate-repo placement preserves the dependency hygiene that
+  motivated the 09.11 deviation: non-Spring users of
+  `onde-sdk-java-pro` never see Spring transitively. Local-only
+  commits at the time of writing — initial push of the new repo to
+  GitHub is pending. See the new "09.11 deviation 3" RESOLVED entry
+  above for the full commit list across the four touched repos.
