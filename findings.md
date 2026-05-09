@@ -640,6 +640,74 @@ commit `b8982ec` (README cross-reference); onde commits `d65749a`
 (v3.0.5 → v3.0.6 spec patch).
 
 
+## 09.11 deviation 5 — StoreBackedChainHeadStore best-effort zero seq + hlc (RESOLVED 2026-05-10)
+
+**Severity:** Medium-High. The `ProducerInvoker` runtime reads
+`prev.producerSeq()` and writes `prev.producerSeq() + 1` for the next
+chain head. With `StoreBackedChainHeadStore.getHead` hard-coding
+`producerSeq = 0`, every Store-backed write produced a `ChainHead` with
+`producerSeq = 1` regardless of how many events had been written before,
+breaking the per-producer monotonic-sequence invariant `ChainHead`
+documents and silently corrupting any consumer that relied on
+`ChainHead.producerSeq()` to detect gaps. Embedded mode was unaffected
+because `EmbeddedChainHeadStore` already persisted the full triple in
+its own RocksDB instance.
+
+**Origin:** prompt 09.11 D47.3 implementation. The original
+`StoreBackedChainHeadStore` returned `new ChainHead(hash, 0L, 0L)` from
+`getHead` with a docstring framing this as a "v0.1.0 simplification —
+seq + HLC are best-effort" on the rationale that the values were
+derivable from the segment store at significant read cost.
+
+**Resolution path (Phase 0 reconnaissance for 09.11.1):**
+
+* First grep (`.seq() / .hlc()` on ChainHead): zero hits — but the
+  ChainHead record actually exposes `producerSeq()`, not `seq()`. The
+  prompt's grep pattern would have missed the load-bearing call site.
+* Broadened to `.producerSeq()`: 1 load-bearing read in
+  `ProducerInvoker.java:144` (`prev.producerSeq() + 1` in the CAS
+  loop). Plus 4 additional reads in encode-to-disk paths
+  (`EmbeddedChainHeadStore`, `EmbeddedConsumerCheckpointer`,
+  `StoreBackedConsumerCheckpointer`).
+
+The `ProducerInvoker` read site is load-bearing: the value flows back
+into the next `ChainHead` written to the store. **Case B applies**
+(wire real values), not Case A (simplify ChainHead).
+
+**Resolution (prompt 09.11.1):** wire the full triple end-to-end
+through `cf_heads`. Three concrete changes:
+
+1. `CasStore` gains `compareAndSwapTriple(String, ChainHead, ChainHead)`
+   and `getHeadTriple(String, int)`. `cf_heads` value width becomes
+   variable: 32 bytes (legacy hash-only — preserved for the
+   native-server `ProducerContext` write path that does not need the
+   triple) or 48 bytes (full hash + producerSeq + hlc, written by
+   `StoreBackedChainHeadStore`). Both readers tolerate either width;
+   legacy entries surface `producerSeq=0` / `hlc=0` to the triple
+   reader as a documented best-effort fallback for mixed-mode
+   deployments. CAS is hash-only for both methods so legacy and
+   triple paths interoperate without spurious CAS failures.
+2. `StoreBackedChainHeadStore` switches from `cas.compareAndSwap` /
+   `cas.getHead` to the new triple-aware methods. The class doc
+   loses the "best-effort zero" caveat.
+3. `StoreBackedPersistenceTest` updated to assert seq + hlc
+   round-trip; new tests cover the ProducerInvoker-style
+   read-modify-write loop (`chainHeadProducerInvokerStyleSequenceAdvances`)
+   and the legacy hash-only takeover path
+   (`chainHeadLegacyHashOnlyEntryReadsAsZeroTriple`).
+
+No changes were needed to `onde-sdk-java-core` (`ChainHead` was
+already correct), `onde-sdk-java-pro` (`EmbeddedChainHeadStore`
+already persisted the triple, and `ProducerInvoker` already computed
+the advance correctly). Only `onde-store` and the spec required edits.
+
+Spec patch: v3.0.6 → v3.0.6.1 (D47.3 amendment). §6.2 prose extended;
+Appendix B D47 row updated; Appendix D entry added.
+
+See onde-store commit (this prompt's single commit on that repo) and
+onde commit (spec patch).
+
+
 ## C-1 — Commercial-tier README BUSL prose drift (RESOLVED 2026-05-08)
 
 **Severity:** Minor (documentation drift; LICENSE files were already
@@ -664,7 +732,7 @@ Per-repo commits:
 
 ---
 
-## Resolution status summary (current as of 2026-05-09)
+## Resolution status summary (current as of 2026-05-10)
 
 | Finding | Status | Resolution reference |
 |---------|--------|----------------------|
@@ -680,6 +748,7 @@ Per-repo commits:
 | F-9 | RESOLVED | 09.10 — D46.8 throw-on-tlsEnabled fix + full mTLS wire-up |
 | M1  | RESOLVED | 09.11 — D47 annotation runtime ships; §6.2 prose rewritten |
 | 09.11 deviation 3 | RESOLVED | 09.11.0a — Spring Boot starter shipped as separate sibling repo (D47.4 revised) |
+| 09.11 deviation 5 | RESOLVED | 09.11.1 — `CasStore` triple-aware CAS + `StoreBackedChainHeadStore` persists full ChainHead triple (D47.3 amendment, v3.0.6.1) |
 | C-1 | RESOLVED | Per-repo commits across onde-adapters / onde-connect / onde-contracts |
 
 Zero blocking findings open. 09.07 alignment audit is now a verification
@@ -748,3 +817,16 @@ pass rather than a remediation effort.
   commits at the time of writing — initial push of the new repo to
   GitHub is pending. See the new "09.11 deviation 3" RESOLVED entry
   above for the full commit list across the four touched repos.
+- **09.11.1 (ChainHead seq + HLC correction)** — closed 2026-05-10.
+  v3.0.6.1 spec increment closing 09.11 deviation 5. Phase 0
+  reconnaissance disambiguated: `ChainHead.producerSeq()` IS read by
+  `ProducerInvoker.java:144` (`prev.producerSeq() + 1`), so Case B
+  applies (wire real values), not Case A (simplify ChainHead).
+  Fixed by extending `CasStore` with triple-aware CAS methods
+  (`compareAndSwapTriple` / `getHeadTriple`) that store a 48-byte
+  value (hash + producerSeq + hlc) in `cf_heads` while the legacy
+  32-byte hash-only path used by `ProducerContext` continues to work
+  unchanged. `StoreBackedChainHeadStore` rewired to the triple
+  methods; no changes needed in `onde-sdk-java-core` or
+  `onde-sdk-java-pro`. Local-only commits. See the new "09.11
+  deviation 5" RESOLVED entry above for the resolution detail.
