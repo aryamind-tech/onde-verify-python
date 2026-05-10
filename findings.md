@@ -811,7 +811,8 @@ Per-repo commits:
 | F-15 | RESOLVED | 09.07.2 — D-WASM-1 (D49 multi-party canonical preimage) + D-WASM-2 (D50 ExternalTimeAnchor codec) shipped byte-for-byte in Rust/WASM. All 5 previously-skipped fixtures (3 multi-party + 2 anchor) reach Java + Python + WASM three-way agreement. The `cross_impl_skip = ["wasm"]` declarations removed from `multi-party-vectors.json` and `anchor-vectors.json`; closure recorded under `cross_impl_closed_by`. F-15 RESOLVED at the cross-impl conformance contract level. |
 | F-15-PARTIAL | RESOLVED | 09.07.5 — Reframed under WASM-as-demo per spec §7.3 verifier-roles split (Java authoritative / Python reference / WASM marketing-site demo). Full RFC 3161 cryptographic verification is a non-goal for the demo verifier; `EXTERNAL_TIME_ANCHOR_INVALID` for real-looking tokens correctly directs operators to the Java or Python verifier. Three-way cross-impl agreement on documented F + G fixtures preserved. No further work required unless future customer signal warrants in-browser RFC 3161 cryptographic verification. |
 | F-16 | RESOLVED | 09.07.1.1 — D47.1c (`OndeRuntime.emitLifecycle` + `OndeAnnotationRegistrar` emits `producer.registered` once per producer-id, `onde-sdk-java-pro@4bf10f3`); D47.2c (`ConsumerDispatcher.halted` AtomicBoolean + composed registrar reporter emits `consumer.error` AND halts the dispatcher on first handler exception, `onde-sdk-java-pro@855df70`); D47.4c (`OndeRuntime.shutdown()` + `AutoCloseable` emits `producer.suspended` per registered producer-id wrapped in the LifecycleEvent envelope, `onde-sdk-java-pro@deb16c8`; Spring `OndeRuntimeShutdownLifecycle` `SmartLifecycle`+`DisposableBean` wires Spring shutdown to the runtime, `onde-sdk-java-pro-spring-boot-starter@957586b`); D47.5c (spec §6.2 prose at lines 1056-1059 verified accurate post-fix; Appendix B D47 row extended with closure note, `onde@9e63e71`). Five previously-`@Disabled` integration tests in the starter re-enabled and pass green (`onde-sdk-java-pro-spring-boot-starter@b25668b`). All four closures logged in `SPEC_DECISIONS.md` (`onde@ab18d58`). Audit corrigendum recorded in `onde/docs/audit/0.1.0-readiness.md` (`onde@a509dd0`). No spec version bump (wiring-fixes inside the existing D47 surface). |
-| F-17 | OPEN — DEFERRED | NEW finding from 09.07.1.1 broader-codec audit. `ExternalTimeAnchorCodec` exists and `LifecycleSchemaHashes.EXTERNAL_TIME_ANCHOR` is correct, and the `AnchorEmitter` (in `onde-witness-core`) and `StoreAnchorEmitter` (in `onde-store/store-server`) interfaces are defined as PUBLIC SPIs, but **no production implementation of either SPI exists in the codebase** — only test stubs (`StubEmitter` etc.). Likewise, no production code path constructs `TimeAnchorScheduler` / `StoreTimeAnchorScheduler`. Customers wiring their own integration would supply both sides, but the v0.1.0 default integration is missing. Distinct from F-16 because the integration target (which producer chain to anchor on, who triggers the scheduler, etc.) requires customer-config decisions that belong in a separate prompt. Surfaced for follow-up; NOT closed by 09.07.1.1. See `onde/docs/audit/0.1.0-readiness.md` "Corrigendum (post-09.07.1.1) → Broader-codec audit" for detail. |
+| F-17 | RESOLVED | 09.07.1.2 — `DefaultStoreChainHeadProvider`, `HttpStoreTsaClient`, and `DefaultStoreAnchorEmitter` shipped in `onde-store/store-server/anchor` and wired into `OndeNodeServer.start(...)`. `OndeNodeServerConfig.Builder` now defaults `timeAnchoring` to enabled with FreeTSA primary + DigiCert fallback at 24h cadence (D50.8). New `ProducerContext.writeLifecycleEvent(payload, schemaHash)` API exposes the lifecycle-emission path without breaking the by-reference codepath. Integration test `ServerAnchorIntegrationTest` exercises the full HTTP → DER → emitter → chain path through an in-process `MockTsaServer` (BC TSP behind JDK `HttpServer` on 127.0.0.1) and asserts the resulting chain leaf payload byte-equals `ExternalTimeAnchorCodec.encode(...)` for the same inputs. Operator-facing stderr notice fires on bundled defaults and stays silent under customer-configured TSAs (D50.10). Spec patched to v3.1.3 with new D50.7-D50.12. Phase 9 broader-codec re-audit surfaced new finding F-18 (AggregationPartialCodec — same anti-pattern, deferred). |
+| F-18 | OPEN — DEFERRED | NEW finding from 09.07.1.2 Phase 9 broader-codec re-audit. `AggregationPartialCodec` (`onde-protocol`) exists and `LifecycleSchemaHashes.AGGREGATION_PARTIAL` is correct, but **no production caller invokes `AggregationPartialCodec.encode(...)` anywhere in the codebase** — only its own unit test does. The matching SDK feature is `io.onde.sdk.pro.aggregation.PartialAggregationStore`, which currently uses an internal `OndeEventCodec`-based encoding for its checkpoint state rather than emitting an `aggregation.partial` lifecycle event. Same anti-pattern as F-17 (codec exists, schema hash exists, no production wire-up); same deferral rationale (the integration target — who emits, on what cadence, against which producer chain — requires customer-config and product decisions that belong in a separate prompt). NOT closed by 09.07.1.2 — explicitly logged for follow-up. |
 
 ## Audit methodology note (post-09.07.1.1)
 
@@ -851,17 +852,20 @@ selection matrix), not a sales-motion deferral. F-14 + F-16 closed at
 09.07.1.1 with the D47.1c-D47.5c wiring closures. F-15-PARTIAL closed at
 09.07.5 via reframing under the WASM-as-demo decision in spec §7.3
 verifier-roles (Java authoritative / Python reference / WASM
-marketing-site demo).
+marketing-site demo). F-17 closed at 09.07.1.2 with D50.7-D50.12 —
+production default wire-up of the Store-side anchor scheduler
+(FreeTSA + DigiCert bundled defaults, 24h cadence, integration test
+through `MockTsaServer`).
 
-## Final state (post-09.07.5)
+## Final state (post-09.07.1.2)
 
 * **All audit-surfaced findings RESOLVED** except F-7 (correctly
-  deferred per D43.4 customer-signal-driven rationale) and F-17
-  (anchor emitter SPI exists without production implementation —
-  same anti-pattern as F-16, surfaced by 09.07.1.1 broader-codec
-  audit, deferred to a separate prompt because integration target
+  deferred per D43.4 customer-signal-driven rationale) and F-18
+  (NEW — `AggregationPartialCodec` has no production caller; same
+  anti-pattern as F-17, surfaced by 09.07.1.2 Phase 9 broader-codec
+  re-audit, deferred to a separate prompt because integration target
   needs customer-config decisions).
-* **Zero blocking findings open.** F-7 and F-17 are explicitly
+* **Zero blocking findings open.** F-7 and F-18 are explicitly
   non-blocking with documented rationale.
 * **Cross-impl harness 28/28 three-way agreement** on the shared
   fixture corpus (Java + Python + WASM).
@@ -1364,3 +1368,108 @@ unless future customer signal warrants it. See §7.3 of the spec
 (prompt 09.07.5) for the verifier-roles statement and `onde-verify`
 README "Cross-implementation compatibility" for the customer-facing
 articulation.
+
+---
+
+## F-17 — D50 anchor SPI exists without production wire-up (RESOLVED 2026-05-10 via 09.07.1.2)
+
+**Resolution.** Production wire-up shipped as D50.7 — D50.12 (prompt
+09.07.1.2). `OndeNodeServer.start(...)` now constructs the
+`StoreTimeAnchorScheduler` automatically via three new production
+implementations of the existing SPIs:
+
+* `DefaultStoreChainHeadProvider` — single-producer adapter over the
+  hosted `ProducerContext`, returning `null` for `EventHash.GENESIS`
+  so empty chains are skipped.
+* `HttpStoreTsaClient` — JDK-only `HttpURLConnection` POST of the
+  RFC 3161 `TimeStampReq` (mirrors `onde-witness-core`'s
+  `HttpTsaClient` byte-for-byte; no cross-module dep).
+* `DefaultStoreAnchorEmitter` — invokes
+  `ExternalTimeAnchorCodec.encode(...)` to produce the canonical
+  payload bytes, then appends via the new
+  `ProducerContext.writeLifecycleEvent(payload, schemaHash)` API.
+
+`OndeNodeServerConfig.Builder` defaults `timeAnchoring` to
+`defaultBundledTimeAnchoring()` — anchoring **enabled by default**
+with FreeTSA primary + DigiCert fallback at 24h cadence (D50.8).
+Operators dial cadence, swap the TSA list, or disable anchoring via
+`.timeAnchoring(...)`. An operator-facing stderr notice fires on
+bundled defaults (D50.10) and stays silent under customer-configured
+TSAs.
+
+Integration test `ServerAnchorIntegrationTest` exercises the full
+HTTP → DER → emitter → chain path through an in-process
+`MockTsaServer` (BC TSP token generation behind a JDK `HttpServer`
+bound to 127.0.0.1) and asserts the resulting chain leaf payload
+**byte-equals** `ExternalTimeAnchorCodec.encode(...)` for the same
+inputs — the cross-impl conformance contract that the Java + Python
++ WASM verifiers all rely on. No test reaches DigiCert / FreeTSA /
+any real TSA endpoint (D50.9 — hard rule).
+
+Spec patched to v3.1.3 with new sections D50.7-D50.12. The Phase 9
+broader-codec re-audit run as part of this prompt confirmed every
+other lifecycle codec in `onde-protocol` already has a production
+caller EXCEPT `AggregationPartialCodec` — logged as new finding F-18.
+
+---
+
+## F-18 — `AggregationPartialCodec` has no production caller (2026-05-10)
+
+**Severity:** Non-blocking (matches the F-17 anti-pattern; chain
+write path and verifier path are correct independent of this gap).
+
+**Discovered while:** Phase 9 broader-codec re-audit during prompt
+09.07.1.2 (the F-17 closure prompt).
+
+**The gap.** `io.onde.protocol.lifecycle.AggregationPartialCodec`
+(`onde-protocol`) defines `encode(...)` / `tryDecode(...)` for the
+`AggregationPartial` lifecycle event, registered under
+`LifecycleSchemaHashes.AGGREGATION_PARTIAL`. The codec, the schema
+hash, and the verifier-side decoder are all production-grade.
+However, `grep -rn 'AggregationPartialCodec' src/main` across all
+production modules in the Onde meta-repo returns ZERO matches:
+
+```
+$ grep -rln --include='*.java' 'AggregationPartialCodec' \
+    onde-protocol/src/main onde-store/store-server/src/main \
+    onde-witness/witness-{core,server}/src/main \
+    onde-cli/src/main onde-verify/src/main \
+    onde-sdk-java*/src/main
+onde-protocol/src/main/java/io/onde/protocol/lifecycle/AggregationPartialCodec.java
+onde-protocol/src/main/java/io/onde/protocol/lifecycle/ExternalTimeAnchorCodec.java   # doc cross-ref only
+```
+
+The closest candidate caller is
+`io.onde.sdk.pro.aggregation.PartialAggregationStore` in
+`onde-sdk-java-pro`, which manages aggregation-partial checkpoint
+state. It currently uses an internal `OndeEventCodec`-based encoding
+for that state ("the encoded form matches what the rest of the
+runtime emits — no parallel codec to maintain") rather than emitting
+an `aggregation.partial` lifecycle event onto a producer chain.
+
+**Same anti-pattern as F-17.** Codec exists, schema hash exists,
+verifier-side decode path exists, no production caller emits the
+event. Distinct from F-17 only in subject (aggregation partials vs.
+external time anchors).
+
+**Why deferred (not closed in 09.07.1.2).** The integration target —
+who emits the partial, on what cadence, against which producer's
+chain (the consumer's chain, the upstream producer's chain, or a
+dedicated partials chain), and whether emission is in-process via the
+SDK or out-of-process via a separate Witness flavor — requires
+customer-config and product decisions that belong in their own
+prompt. Closing F-18 inside 09.07.1.2 would scope-creep beyond the
+F-17 anchor wiring and risk shipping a default emitter shape that
+turns out wrong once customer-aggregation-runtime requirements land.
+
+**Status:** OPEN — DEFERRED to a follow-up prompt that scopes the
+SDK aggregation-runtime lifecycle-emission contract.
+
+**Audit methodology continuity.** F-18 is the second instance of the
+"hook + codec + unit test exists, no production caller" anti-pattern
+(F-17 was the first). The Phase 0 reconnaissance step prescribed
+post-09.07.1.1 ("`grep -rn '<codec method>' src/main` across all
+production modules in the dependency tree") correctly surfaced this
+gap; the methodology lesson applies and is being followed as
+intended. Future prompts that touch the SDK aggregation runtime
+should consider closing F-18 alongside their primary deliverable.
