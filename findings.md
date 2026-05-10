@@ -943,3 +943,44 @@ rather than a remediation effort.
   audit closure plus the additional validation gate items per existing
   methodology, per the prompt's anti-pattern rule "Don't tag v3.1.0
   in this prompt".
+
+
+---
+
+## F-13 — Resilience4j integration (prompt 09.05): Witness side RESOLVED, SDK side deferred (2026-05-09)
+
+**Resolution status:**
+- Witness-side scope (Phases 1, 3, 4, 5, 6, 7 of prompt 09.05): **RESOLVED 2026-05-09**.
+  Implemented in `onde-witness` via the `io.onde.witness.core.resilience` package (decorators
+  `ResilientEventSource` + `ResilientProofWriter`, `ResilienceConfig` record, `WitnessMetrics`
+  SPI with `MicrometerWitnessMetrics` impl, `RetryableClassifier`). Spec patched to v3.1.2;
+  D54 added to `onde/docs/SPEC_DECISIONS.md` capturing pattern selection, configuration
+  surface, and metrics catalogue.
+- SDK-side scope (Phase 2 of prompt 09.05 — gRPC client wrapping in `onde-sdk-java`):
+  **DEFERRED to v0.1.1 / prompt 09.05.1**. The SDK `OndeClient` still ships without
+  Resilience4j wrappers around its gRPC calls to the Store. Wire format is unaffected —
+  cross-impl conformance gates remain green. Listed here so the alignment audit (09.07) and
+  the cross-impl reviewer have explicit context.
+
+**Severity:** Low (operational hardening; not a correctness bug; not a wire-format issue).
+
+**Discovered while:** executing prompt 09.05 with the Witness-narrowed tier scope. The full
+prompt text targets both modules; the tier slot was deliberately bounded to the Witness side.
+
+**SDK-side acceptance criteria carried over to 09.05.1:**
+
+1. `onde-sdk-java` adds the same Resilience4j BOM that `onde-witness` now declares
+   (`resilience4j-bom:2.2.0`).
+2. `OndeClient` gRPC writes/reads wrapped in retry + circuit breaker + time-limiter, with
+   the retryability matrix from prompt 09.05 §2 (`UNAVAILABLE`, `DEADLINE_EXCEEDED`,
+   `RESOURCE_EXHAUSTED` retryable; `INVALID_ARGUMENT`, `FAILED_PRECONDITION`,
+   `PERMISSION_DENIED`, `UNAUTHENTICATED`, `NOT_FOUND` fatal).
+3. `OndeClient.builder()` exposes `retryConfig()`, `circuitBreakerConfig()`,
+   `timeLimiterConfig()` so customers can override defaults.
+4. Metrics emitted: `onde_sdk_grpc_retries_total`, `onde_sdk_grpc_circuit_breaker_state`,
+   `onde_sdk_grpc_timeouts_total`.
+5. Tests covering retry, circuit-breaker open/half-open transitions, and non-retryable
+   short-circuit (mock Store gRPC).
+
+**Cross-reference:** `onde/docs/SPEC_DECISIONS.md` D54 (D54.5 specifically calls out the SDK
+deferral); `onde-witness/EXECUTION_NOTES.md` documents the narrowing rationale.
