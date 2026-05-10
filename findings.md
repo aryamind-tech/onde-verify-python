@@ -796,14 +796,21 @@ Per-repo commits:
 | F-7 | DEFERRED | Per D43.4 rationale; revisit on customer signal, not pre-launch |
 | F-8 | RESOLVED | onde-store `c864378` — follower contexts no longer install emitter |
 | F-9 | RESOLVED | 09.10 — D46.8 throw-on-tlsEnabled fix + full mTLS wire-up |
-| M1  | RESOLVED | 09.11 — D47 annotation runtime ships; §6.2 prose rewritten |
+| M1  | RESOLVED | 09.11 (D47) — annotation runtime ships; §6.2 prose rewritten. Re-confirmed RESOLVED in 09.12 v2 Phase 8: 09.13 (D49) further extended §6.2 with multi-party annotation semantics; the post-09.13 §6.2 is a coherent narrative (single-party → multi-party → consumer modes → aggregation → persistence). |
+| M2  | SURFACED FOR 09.07 | onde-cli delivery channel question (which delivery channel ships `onde-cli` to paying customers — private container registry vs signed `docker save` tar archives, per S9 — and is the channel choice per-engagement vs locked?). 09.12 v2 cannot resolve this: it is a sales-motion / operations decision, not an architectural one. Surfaced as 09.07 alignment-audit input. |
+| M3  | RESOLVED | 09.10 (D46) — node-to-node mTLS shipped, closing the §9.6 vs §13.10 gap (= F-9 in this file). Re-confirmed RESOLVED in 09.12 v2 Phase 8: §13.10 entry removed from the deferred-features table in spec v3.1.0 because mTLS is shipped. |
+| spec hygiene m1–m5 | SURFACED FOR 09.07 | The five-review synthesis (post-09.06.5) identified five spec-hygiene items (cross-reference consistency between §13 deferred-features entries and the spec body sections that reference them; consistency of "v3.0" vs "v3.1.0" version-string mentions in spec body prose; ordering-mode terminology consistency between §6.2, §9.2, §9.3, §13; `onde-sdk-java-pro-spring-boot-starter` cross-references across §6.2 / §10.3 / Appendix A; consistency of "private direct delivery" wording across §10.2, §S9, §S10 in STRATEGY_DECISIONS). 09.12 v2 cannot reasonably catch all of these without overstepping its consolidation scope; surfaced as 09.07 alignment-audit input rather than resolved here per the prompt's anti-pattern rule "Don't add new architectural decisions in 09.12. If something surfaces that needs a decision, surface it as a finding for 09.07 to address." |
 | 09.11 deviation 3 | RESOLVED | 09.11.0a — Spring Boot starter shipped as separate sibling repo (D47.4 revised) |
 | 09.11 deviation 5 | RESOLVED | 09.11.1 — `CasStore` triple-aware CAS + `StoreBackedChainHeadStore` persists full ChainHead triple (D47.3 amendment, v3.0.6.1) |
 | 09.02 | RESOLVED | 09.02.1 — WASM third leg of cross-impl harness (D-CC1..D-CC4, v3.0.7); 28/28 three-way agreement; Phase-3 D43.8 leaf-prefix port closes pre-existing WASM verifier gap |
 | C-1 | RESOLVED | Per-repo commits across onde-adapters / onde-connect / onde-contracts |
 
-Zero blocking findings open. 09.07 alignment audit is now a verification
-pass rather than a remediation effort.
+Zero blocking findings open for code-spec alignment. M2 (onde-cli delivery
+channel) and the spec-hygiene m1–m5 items are surfaced for the 09.07
+alignment-audit prompt — they are not code-spec gaps but documentation /
+operations consistency items appropriate to a dedicated audit pass. 09.07
+alignment audit is now a verification pass plus the M2 / m1–m5 surfacing
+rather than a remediation effort.
 
 ## Prompt-completion log
 
@@ -903,3 +910,36 @@ pass rather than a remediation effort.
   operator override (no push). The three-way agreement invariant of
   D-CC1 is now PROVEN against the shared corpus: WASM, Java, and
   Python produce byte-identical PASS/FAIL on every fixture.
+- **09.12 v2 (strategic update / post-five-review synthesis)** — closed
+  2026-05-10. Documentation-only consolidation prompt. Touched
+  `onde/docs/STRATEGY_DECISIONS.md` (S1 + S5 rewritten to lock platform
+  identity + commercial positioning per the five-review synthesis;
+  predecessor content preserved as S1's acronym-claim reference + S5.1
+  preserved license-gradient decision; S12 updated with wedge-vs-platform
+  framing + Witness/Store evidence-infrastructure framings; new section
+  §11 "Five-review synthesis additions" with S20 — wedge-then-platform
+  expansion, S21 — institutional-ambiguity strategic compass, S22 —
+  language discipline across positioning layers),
+  `onde/docs/SPEC_DECISIONS.md` (D48 cross-reference entry consolidating
+  D44–D47 + D49–D52 as the v0.1.0 commercial layer architecture),
+  `onde/docs/onde_technical_spec_v3.0.md` (document version bump
+  v3.0.11 → v3.1.0 with filename preserved per user direction; §13
+  cleanup removing shipped §13.7 / §13.9 / §13.10 entries, rewriting
+  §13.1 Onde Connect with explicit v0.2.0 commitment, reframing §13.2
+  Onde Contracts as cryptographic evidence for algorithmic decisions,
+  adding §13.12 privacy / selective disclosure and §13.13 anomaly
+  detection module deferred entries; Appendix B D48 row added; Appendix D
+  v3.0.x churn replaced with single cumulative v3.1.0 entry covering
+  D43–D52 + D-CC + D48 plus strategic positioning lock; OWP cross-ref
+  v1.0.0 / v1.0.2 mentions in §4.1 updated to v1.1.1),
+  `onde-verify-python/findings.md` (M1 RESOLVED reaffirmed; M2 surfaced
+  for 09.07; M3 RESOLVED reaffirmed; spec hygiene m1–m5 surfaced for
+  09.07; this closure entry). OWP_SPECIFICATION already at v1.1.1 with
+  multi-party + anchor verification step from 09.13 / 09.14; no
+  backfill required. §6.2 verified coherent as a single-party →
+  multi-party → consumer modes → aggregation → persistence narrative;
+  no rewrite required. Local-only commits per operator override (no
+  push). v3.1.0 spec tag NOT cut — tagging gated on 09.07 alignment
+  audit closure plus the additional validation gate items per existing
+  methodology, per the prompt's anti-pattern rule "Don't tag v3.1.0
+  in this prompt".
