@@ -807,8 +807,9 @@ Per-repo commits:
 | F-13 | PARTIAL | Witness-side RESOLVED via 09.05; SDK-side DEFERRED to 09.05.1 / v0.1.1 per D54.5 |
 | M2 | DEFERRED | Sales-motion decision; not pre-launch (no architectural blocker for v0.1.0). Audit 09.07 confirms no impact on spec/code alignment. |
 | spec hygiene m1–m5 | RESOLVED | 09.12 v2 + 09.07 audit text fixes — §13.7/§13.9/§13.10 cleanup landed; §7.3 WASM scope note added (this audit); spec-body cross-references reconciled in 09.12 v2 Phase 8; remaining items closed per 09.07 audit. |
-| F-14 | OPEN — DEFERRED | DOCUMENTATION/COVERAGE; resolution path documented in `0.1.0-readiness.md`; Spring Boot starter integration test follow-up. |
+| F-14 | RESOLVED (test scaffolding) — F-16 surfaced | 09.07.1 — `LifecycleEventCapture` + `ProducerRegisteredIntegrationTest` + `ConsumerErrorIntegrationTest` landed in `onde-sdk-java-pro-spring-boot-starter`. Two green smoke tests assert the wiring that v0.1.0 actually has (post-processor → registrar → consumer dispatcher; metric counter increment on handler throw). The five lifecycle-emission tests are committed `@Disabled` and document the intended end-to-end contract — F-14 reconnaissance surfaced **F-16** (the actual emission wiring is missing). |
 | F-15 | RESOLVED (audit-time) — RESIDUAL DEFERRED | §7.3 WASM scope note landed in 09.07 audit; full WASM D49+D50 coverage deferred to post-0.1.0. |
+| F-16 | OPEN — DEFERRED | NEW finding from 09.07.1 reconnaissance. The codecs / hooks for `consumer.error` and `producer.registered` exist and are unit-tested, but no production caller invokes them — the registrar's wired error reporter only records a metric, and `OndeRuntime` exposes no shutdown hook that could fire `producer.suspended`. Spec §6.2 prose is optimistic and was not corrected at audit time. Disabled integration tests in the starter document the contract for the F-16 follow-up. |
 
 Zero blocking findings open for code-spec alignment. M2 (onde-cli delivery
 channel) and the spec-hygiene m1–m5 items are surfaced for the 09.07
@@ -1032,8 +1033,96 @@ until the Spring Boot starter integration tests run.
 2. Add an integration test verifying `producer.registered` emission at
    registrar bootstrap.
 
-**Status:** OPEN — DEFERRED to post-0.1.0 follow-up. Documented in
-`onde/docs/audit/0.1.0-readiness.md` as RESOLVED-DEFERRED.
+**Status:** RESOLVED (test scaffolding) — closing reference: prompt
+09.07.1 (2026-05-09). Test infrastructure landed in
+`onde-sdk-java-pro-spring-boot-starter` at commits `c585734`
+(LifecycleEventCapture), `d87c4b4` (ProducerRegisteredIntegrationTest),
+`80fb1df` (ConsumerErrorIntegrationTest), `fe91ef2` (component-scan
+scope fix). Two green smoke tests verify the wiring v0.1.0 actually
+has (`contextBootsAndAutoRegistersConsumer`,
+`metricsRecordConsumerErrorWhenHandlerThrows`); five emission-side
+tests are committed `@Disabled` and document the contract for the
+follow-up that lands the missing production wiring (tracked as F-16
+below — F-14 reconnaissance surfaced an actual wiring gap, not just a
+coverage gap).
+
+---
+
+## F-16 — Lifecycle event emission wiring is absent (2026-05-09)
+
+**Severity:** NON-BLOCKING (FUNCTIONAL GAP — no customer-visible
+correctness regression because no v0.1.0 customer subscribes to the
+runtime lifecycle log; surfaces as a wiring TODO that the audit
+table in `0.1.0-readiness.md` L142-L143 mis-characterised as "wired
+hook").
+
+**Discovered while:** prompt 09.07.1 Phase 0 reconnaissance for F-14
+closure (Spring Boot integration test scaffolding).
+
+**Surface:**
+
+* `OndeAnnotationRegistrar.registerConsumer(...)` (line 158-162) wires
+  the `ConsumerDispatcher.withErrorReporter` callback exclusively to
+  `runtime.metrics().recordConsumerError(...)`. The class's own
+  comment says "Phase 7 will additionally emit a consumer.error
+  lifecycle event from this same callback" — that emission was never
+  added. No production code path calls
+  `RuntimeLifecycleCodec.encodeError(...)`.
+* `OndeAnnotationRegistrar.register(...)` discovers and counts
+  `@OndeProducer`-annotated methods but never calls
+  `RuntimeLifecycleCodec.encodeRegistered(...)` either; no
+  `producer.registered` event is emitted at registrar bootstrap.
+* `OndeRuntime` exposes no `shutdown()` method, no `@PreDestroy`, no
+  Spring `SmartLifecycle` participation; consequently
+  `LifecycleApiImpl.suspend(...)` (which CAN emit `ProducerSuspended`)
+  is never invoked automatically on bean teardown — only manually
+  by application code.
+* `ConsumerDispatcher` does not implement halt-and-emit semantics:
+  after the error reporter fires the dispatcher continues to accept
+  `onEvent(...)` calls and re-invokes the handler. Per D47.2 the
+  consumer should halt; v0.1.0 does not.
+
+**Spec inaccuracy (§6.2):** Lines 1041-1043 of
+`docs/onde_technical_spec_v3.0.md` describe the dispatcher as wiring
+"an error reporter that emits `consumer.error` lifecycle events when
+the developer's method throws (Phase 7 of 09.11; payload schema in
+`onde-protocol`)". The codec ships and the schema lives in
+`onde-protocol`, but no production code emits the event. Phase 5 of
+prompt 09.07.1 surfaces this in spec prose; the §6.2 fix lands as
+part of the F-16 follow-up rather than as a one-line audit edit so
+the spec change can ride alongside the wiring change.
+
+**Impact:** No customer-visible correctness gap at v0.1.0 — no
+external customer subscribes to the runtime lifecycle log; metric
+counters surface consumer errors via the `/actuator/onde` endpoint;
+the data chain itself is unaffected. Risk surfaces if a future
+release advertises the lifecycle log as a programmatic surface
+without first wiring the emitters.
+
+**Resolution path (post-0.1.0):**
+
+1. Wire `OndeAnnotationRegistrar.register(...)` to call
+   `RuntimeLifecycleCodec.encodeRegistered(...)` and push the encoded
+   bytes through the runtime's `EventSink` once per producer-id at
+   bootstrap (idempotent across multiple `register(bean)` calls).
+2. Extend the `ConsumerDispatcher.withErrorReporter` callback to also
+   emit a `consumer.error` lifecycle event referencing the failing
+   event hash + exception class + message + HLC, and HALT the
+   dispatcher (drop subsequent `onEvent` deliveries) per D47.2.
+3. Add a Spring `@PreDestroy` (or `SmartLifecycle.stop()`) on the
+   `OndeAnnotationRegistrar` so each registered producer emits a
+   `producer.suspended` lifecycle event on graceful shutdown via
+   `LifecycleApiImpl.suspend("SHUTDOWN", null)`.
+4. Re-enable the five `@Disabled` integration tests in the starter
+   (`ProducerRegisteredIntegrationTest` x3 +
+   `ConsumerErrorIntegrationTest` x2).
+5. Correct spec §6.2 prose to match the post-fix behaviour (or, if
+   the fix is deferred further, soften the §6.2 prose to "the
+   dispatcher exposes a `withErrorReporter` hook through which Spring
+   Boot starter applications wire `consumer.error` emission" so the
+   spec stops promising what the runtime does not deliver).
+
+**Status:** OPEN — DEFERRED to post-0.1.0 follow-up.
 
 ---
 
