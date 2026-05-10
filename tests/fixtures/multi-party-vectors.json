@@ -84,6 +84,5 @@
       }
     }
   ],
-  "cross_impl_skip": ["wasm"],
-  "cross_impl_skip_rationale": "WASM verifier (v0.2 target) does not yet implement the D49 multi-party preimage extension. Java + Python implementations agree on these vectors; WASM v0.1.0 is single-party-only and would reject the multi-party indicator byte at the parser level. The OWP file format itself is unchanged at the wire level (D49 §3.5 in OWP_SPECIFICATION.md v1.1.0); only event-level multi-party verification is gated. The existing 28 OWP fixtures (V01..V09 + T01..T20) continue to verify byte-identical across all three implementations — D43.5 byte-identity preserved end-to-end."
+  "cross_impl_closed_by": "F-15 / D-WASM-1 (prompt 09.07.2). The Rust/WASM verifier ports the D49 multi-party canonical preimage byte-for-byte (`onde-verify-wasm/src/canonical.rs`); the Rust integration test `onde-verify-wasm/tests/multi_party_vectors.rs` reads this fixture and asserts every listed `preimage_hex` and `expected_hash` matches the Rust port. Java + Python + WASM now reach three-way agreement on D49 multi-party vectors C, D, E. The earlier `cross_impl_skip = [\"wasm\"]` declaration removed in 09.07.2."
 }

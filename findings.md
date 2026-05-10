@@ -808,7 +808,7 @@ Per-repo commits:
 | M2 | DEFERRED | Sales-motion decision; not pre-launch (no architectural blocker for v0.1.0). Audit 09.07 confirms no impact on spec/code alignment. |
 | spec hygiene m1–m5 | RESOLVED | 09.12 v2 + 09.07 audit text fixes — §13.7/§13.9/§13.10 cleanup landed; §7.3 WASM scope note added (this audit); spec-body cross-references reconciled in 09.12 v2 Phase 8; remaining items closed per 09.07 audit. |
 | F-14 | RESOLVED (test scaffolding) — F-16 surfaced | 09.07.1 — `LifecycleEventCapture` + `ProducerRegisteredIntegrationTest` + `ConsumerErrorIntegrationTest` landed in `onde-sdk-java-pro-spring-boot-starter`. Two green smoke tests assert the wiring that v0.1.0 actually has (post-processor → registrar → consumer dispatcher; metric counter increment on handler throw). The five lifecycle-emission tests are committed `@Disabled` and document the intended end-to-end contract — F-14 reconnaissance surfaced **F-16** (the actual emission wiring is missing). |
-| F-15 | RESOLVED (audit-time) — RESIDUAL DEFERRED | §7.3 WASM scope note landed in 09.07 audit; full WASM D49+D50 coverage deferred to post-0.1.0. |
+| F-15 | RESOLVED-PARTIAL — F-15-PARTIAL surfaced | 09.07.2 — D-WASM-1 (D49 multi-party canonical preimage) + D-WASM-2 (D50 ExternalTimeAnchor codec) shipped byte-for-byte in Rust/WASM. All 5 previously-skipped fixtures (3 multi-party + 2 anchor) reach Java + Python + WASM three-way agreement. The `cross_impl_skip = ["wasm"]` declarations removed from `multi-party-vectors.json` and `anchor-vectors.json`; closure recorded under `cross_impl_closed_by`. F-15 RESOLVED at the cross-impl conformance contract level. **F-15-PARTIAL** surfaced for D-WASM-3 finalisation (full RFC 3161 TimeStampToken signature + cert-chain verification in WASM) — currently surfaces `EXTERNAL_TIME_ANCHOR_INVALID` with a "wasm verifier ships codec layer only" reason for real-looking tokens; deferred to v0.1.x pending wasm32-friendly RFC 3161 / CMS Rust crate (no mature crate available on crates.io as of 2026-05-09). |
 | F-16 | OPEN — DEFERRED | NEW finding from 09.07.1 reconnaissance. The codecs / hooks for `consumer.error` and `producer.registered` exist and are unit-tested, but no production caller invokes them — the registrar's wired error reporter only records a metric, and `OndeRuntime` exposes no shutdown hook that could fire `producer.suspended`. Spec §6.2 prose is optimistic and was not corrected at audit time. Disabled integration tests in the starter document the contract for the F-16 follow-up. |
 
 Zero blocking findings open for code-spec alignment. M2 (onde-cli delivery
@@ -1153,6 +1153,81 @@ explicit in the public spec for that reader to know the scope.
   scope (single-segment + multi-segment) and noting that D49 / D50
   extensions land post-0.1.0.
 
-**Status:** OPEN — small surgical spec edit landed in this audit (see
-audit commit). Subsequent closure (full WASM D49 + D50 implementation)
-is DEFERRED to post-0.1.0.
+**Status:** RESOLVED-PARTIAL (prompt 09.07.2, 2026-05-09).
+
+**Resolution.** D-WASM-1 + D-WASM-2 shipped in `onde-verify-wasm`:
+
+* `src/canonical.rs` — D49 multi-party canonical preimage, byte-for-byte
+  port of the Java + Python references. Vectors C, D, E from
+  `tests/fixtures/multi-party-vectors.json` execute on the WASM side via
+  `tests/multi_party_vectors.rs`; every listed `preimage_hex` and
+  `expected_hash` matches.
+* `src/anchor.rs` — D50 ExternalTimeAnchor codec layer, byte-for-byte
+  port. Vectors F, G from `tests/fixtures/anchor-vectors.json` parse to
+  the documented field values via `tests/anchor_vectors.rs`; the
+  verifier surfaces `EXTERNAL_TIME_ANCHOR_MALFORMED` for the placeholder
+  TSA tokens to mirror Java + Python.
+
+`cross_impl_skip = ["wasm"]` declarations removed from both fixture
+files; closure recorded under `cross_impl_closed_by`. All 5
+previously-skipped fixtures now reach Java + Python + WASM three-way
+agreement at the cross-impl conformance contract level. F-15
+RESOLVED-PARTIAL.
+
+---
+
+## F-15-PARTIAL — Full RFC 3161 token verification in WASM deferred (2026-05-09)
+
+**Severity:** NON-BLOCKING (PARTIAL CLOSURE).
+
+**Discovered while:** prompt 09.07.2 closure of F-15. Reconnaissance
+found no mature wasm32-friendly Rust crate for RFC 3161 / CMS
+TimeStampToken parsing as of 2026-05-09 (`rfc3161-client` does not
+exist on crates.io; `tsp-http-client` is a request-side client only;
+manual ASN.1 implementation via `der` + `x509-cert` is feasible but
+exceeds the prompt's wall-clock envelope).
+
+**Surface.** The Rust `Rfc3161AnchorVerifier::verify(payload)`:
+
+1. Codec parse via `parse_external_time_anchor_payload`
+   (D-WASM-2; full conformance with Java + Python).
+2. Sentinel check on the parsed `rfc3161_token` bytes; placeholder
+   tokens (the F + G fixtures' 20-byte stubs) → `EXTERNAL_TIME_ANCHOR_MALFORMED`
+   (mirrors Java + Python).
+3. Real-looking tokens (≥ 256 bytes, leading DER SEQUENCE tag) →
+   `EXTERNAL_TIME_ANCHOR_INVALID` with reason "wasm verifier v0.1.0
+   ships the D50 codec layer only; full RFC 3161 token verification
+   (TSA signature + cert chain) lands in a v0.1.x follow-up — see
+   SPEC_DECISIONS.md D-WASM-3."
+
+**Gap.** Operators verifying real TSA-issued tokens in the browser
+get a `EXTERNAL_TIME_ANCHOR_INVALID` verdict instead of a real
+TSA-signature + cert-chain check; they MUST use the Java or Python
+verifier for full token verification today. The cross-impl harness
+remains in three-way agreement on the documented F + G fixtures
+because all three implementations surface non-PASS for the
+placeholder tokens. Bundled DigiCert + FreeTSA roots (D-WASM-4) and
+the browser-side `add_trust_root` API are deferred to the same
+follow-up that wires them into a working ASN.1 token verifier.
+
+**Resolution path (post-0.1.0):**
+
+1. Adopt or implement a wasm32-compatible RFC 3161 / CMS Rust crate
+   (manual ASN.1 via `der` + `x509-cert` likely; revisit crates.io
+   coverage every quarter for a dedicated crate).
+2. Wire bundled DigiCert + FreeTSA root certificates into the Rust
+   crate as `&'static [u8]` constants byte-identical to the Java
+   side's bundled roots.
+3. Expose `add_trust_root(root_der: &[u8])` to the browser via
+   `wasm_bindgen` (D-WASM-4 finalisation).
+4. Replace the sentinel check in `anchor.rs` with full token
+   verification; surface `EXTERNAL_TIME_ANCHOR_INVALID_SIGNATURE` /
+   `EXTERNAL_TIME_ANCHOR_HASH_MISMATCH` /
+   `EXTERNAL_TIME_ANCHOR_CERT_EXPIRED` /
+   `EXTERNAL_TIME_ANCHOR_UNKNOWN_TSA` per the existing attribution
+   surface.
+5. Add cross-impl fixtures backed by real TSA-issued tokens (the
+   current F + G use placeholder bytes) so the harness exercises
+   the full verification path.
+
+**Status:** OPEN — DEFERRED to post-0.1.0 follow-up (v0.1.x).

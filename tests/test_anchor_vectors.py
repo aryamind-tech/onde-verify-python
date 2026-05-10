@@ -55,11 +55,15 @@ def test_two_anchor_vectors_present():
     assert "G-anchor-tampered-chain-hash" in ids
 
 
-def test_cross_impl_skip_marks_wasm():
+def test_cross_impl_skip_removed_post_f15_closure():
     fx = _load()
-    # WASM v0.1 does not ship RFC 3161 verification; the cross-impl harness
-    # MUST skip the WASM leg for these fixtures (D50 scope decision).
-    assert fx["cross_impl_skip"] == ["wasm"]
+    # F-15 / D-WASM-2 + D-WASM-3 partial closure (prompt 09.07.2): the Rust
+    # WASM verifier now ships the D50 codec layer + the placeholder-token
+    # MALFORMED path. The cross_impl_skip declaration is removed; the
+    # closure record lives under `cross_impl_closed_by`.
+    assert "cross_impl_skip" not in fx
+    assert "cross_impl_closed_by" in fx
+    assert "F-15" in fx["cross_impl_closed_by"]
 
 
 def test_fixture_payloads_parse_with_documented_fields():
