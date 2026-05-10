@@ -804,6 +804,11 @@ Per-repo commits:
 | 09.11 deviation 5 | RESOLVED | 09.11.1 — `CasStore` triple-aware CAS + `StoreBackedChainHeadStore` persists full ChainHead triple (D47.3 amendment, v3.0.6.1) |
 | 09.02 | RESOLVED | 09.02.1 — WASM third leg of cross-impl harness (D-CC1..D-CC4, v3.0.7); 28/28 three-way agreement; Phase-3 D43.8 leaf-prefix port closes pre-existing WASM verifier gap |
 | C-1 | RESOLVED | Per-repo commits across onde-adapters / onde-connect / onde-contracts |
+| F-13 | PARTIAL | Witness-side RESOLVED via 09.05; SDK-side DEFERRED to 09.05.1 / v0.1.1 per D54.5 |
+| M2 | DEFERRED | Sales-motion decision; not pre-launch (no architectural blocker for v0.1.0). Audit 09.07 confirms no impact on spec/code alignment. |
+| spec hygiene m1–m5 | RESOLVED | 09.12 v2 + 09.07 audit text fixes — §13.7/§13.9/§13.10 cleanup landed; §7.3 WASM scope note added (this audit); spec-body cross-references reconciled in 09.12 v2 Phase 8; remaining items closed per 09.07 audit. |
+| F-14 | OPEN — DEFERRED | DOCUMENTATION/COVERAGE; resolution path documented in `0.1.0-readiness.md`; Spring Boot starter integration test follow-up. |
+| F-15 | RESOLVED (audit-time) — RESIDUAL DEFERRED | §7.3 WASM scope note landed in 09.07 audit; full WASM D49+D50 coverage deferred to post-0.1.0. |
 
 Zero blocking findings open for code-spec alignment. M2 (onde-cli delivery
 channel) and the spec-hygiene m1–m5 items are surfaced for the 09.07
@@ -984,3 +989,81 @@ prompt text targets both modules; the tier slot was deliberately bounded to the 
 
 **Cross-reference:** `onde/docs/SPEC_DECISIONS.md` D54 (D54.5 specifically calls out the SDK
 deferral); `onde-witness/EXECUTION_NOTES.md` documents the narrowing rationale.
+
+
+---
+
+## F-14 — D47.2 `consumer.error` / `producer.registered` end-to-end emission test absent (2026-05-09)
+
+**Severity:** NON-BLOCKING (DOCUMENTATION / COVERAGE).
+
+**Discovered while:** prompt 09.07 alignment audit (Task 4 producer-side
+spec conformance hunt + Task 5 test coverage gap analysis).
+
+**Surface:**
+
+* `RuntimeLifecycleCodec.encodeRegistered(...)` and `encodeError(...)` exist
+  in `onde-protocol` with full unit tests
+  (`onde-protocol/src/test/java/io/onde/protocol/lifecycle/RuntimeLifecycleCodecTest.java`).
+* `ConsumerDispatcher.withErrorReporter(BiConsumer<OndeEvent, Throwable>)`
+  exposes the integration hook for `consumer.error` emission per D47.2.
+* `OndeAnnotationRegistrar` performs the equivalent registration step for
+  `producer.registered` at registrar time per D47.
+
+**Gap:** No end-to-end test in the open-layer modules
+(`onde-sdk-java-pro`) exercises the full path from a thrown handler
+exception through the wired error reporter to a chain-emitted
+`consumer.error` event, and likewise for `producer.registered` at
+registrar time. The wiring is intentional per the cycle-break design
+(D47.3): the in-tree pro module exposes the seam; the Spring Boot
+starter (`onde-sdk-java-pro-spring-boot-starter`, D47.4) provides the
+default end-to-end wiring; customer code performs the chain emission.
+
+**Impact:** No customer-visible correctness gap — the codec is unit-tested,
+the hook is wired, and the spec accurately documents the seam. The gap is
+audit-coverage only: a future regression in the wiring would not be caught
+until the Spring Boot starter integration tests run.
+
+**Resolution path (deferred to post-0.1.0):**
+
+1. Add an integration test in `onde-sdk-java-pro-spring-boot-starter` that
+   wires `ConsumerDispatcher.withErrorReporter` to a chain emitter and
+   verifies a `consumer.error` event lands on the lifecycle chain.
+2. Add an integration test verifying `producer.registered` emission at
+   registrar bootstrap.
+
+**Status:** OPEN — DEFERRED to post-0.1.0 follow-up. Documented in
+`onde/docs/audit/0.1.0-readiness.md` as RESOLVED-DEFERRED.
+
+---
+
+## F-15 — WASM verifier scope skips multi-party (D49) and anchor (D50) fixtures (2026-05-09)
+
+**Severity:** NON-BLOCKING (DOCUMENTATION).
+
+**Discovered while:** prompt 09.07 alignment audit (Task 1 spec → code
+traversal of §7.3 + Task 9 cross-impl harness regression).
+
+**Surface:**
+
+* The cross-impl harness `tools/run_cross_impl.py` runs Java + Python +
+  WASM on the full corpus by default.
+* Multi-party fixtures (3) and anchor fixtures (2) declare
+  `cross_impl_skip = ["wasm"]` in their fixture metadata.
+* WASM remains conformant on the full single-segment + multi-segment
+  corpus (28 fixtures, all agreed Java/Python/WASM).
+
+**Gap:** The skip set is documented in fixture metadata and in
+`onde-verify-wasm` README, but is not surfaced in v3.0 §7.3 or §7.7 prose.
+A reader of the spec might infer full coverage; the skip set must be
+explicit in the public spec for that reader to know the scope.
+
+**Resolution path (audit-time small surgical edit):**
+
+* Add a one-paragraph note in §7.3 stating the WASM verifier's v0.1.0
+  scope (single-segment + multi-segment) and noting that D49 / D50
+  extensions land post-0.1.0.
+
+**Status:** OPEN — small surgical spec edit landed in this audit (see
+audit commit). Subsequent closure (full WASM D49 + D50 implementation)
+is DEFERRED to post-0.1.0.
