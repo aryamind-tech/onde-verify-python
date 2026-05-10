@@ -1516,3 +1516,46 @@ Every lifecycle codec in `onde-protocol` now has at least one
 production caller across the SDK / Witness / Store / CLI dependency
 tree. No new F-19 finding — the F-17 / F-18 anti-pattern queue is
 empty.
+
+## F-19 — `Pkcs11EventSigner.privateKey()` visibility blocks starter PKCS#11 wiring (2026-05-09)
+
+Surfaced during prompt 02 (07.06 SDK split verification) `mvn clean
+install` of `onde-sdk-java-pro-spring-boot-starter`. The starter's
+`OndeAutoConfiguration#loadPkcs11Key` (introduced by
+`onde-sdk-java-pro-spring-boot-starter@96cb877`, prompt 09.16
+Phase 6) calls `signer.privateKey()` from
+`io.onde.sdk.pro.spring` to compose a `ProducerKeyMaterial` record
+that carries the `PrivateKey` into the `EventSigner` bean factory.
+`Pkcs11EventSigner.privateKey()` (in
+`io.onde.sdk.pkcs11`, `onde-sdk-java`) is package-private — its
+javadoc explicitly scopes it to `Pkcs11KeyGenerator`. Result: the
+starter fails to compile against a clean `onde-sdk-java-core`
+working tree.
+
+```
+OndeAutoConfiguration.java:[265,50] privateKey() is not public in
+io.onde.sdk.pkcs11.Pkcs11EventSigner; cannot be accessed from outside
+package
+```
+
+Operator note: a local-only widening of `privateKey()` to public is
+known to exist on the operator's bench but has not been committed
+(per the prompt 02 brief, the visibility decision is still open).
+Three architectural options exist: (1) widen `privateKey()` to
+public on the core SDK (smallest diff, exposes a private-key handle
+on the public API of an Apache 2.0 module — undesirable for
+hardware-backed signers whose whole point is non-extractability);
+(2) add a public factory on `Pkcs11EventSigner` that returns an
+`EventSigner` directly, keeping the `PrivateKey` reference inside
+the core SDK; (3) restructure the starter to bypass the
+intermediate `ProducerKeyMaterial` record for the PKCS#11 path and
+register the `Pkcs11EventSigner` itself as the `EventSigner` bean
+(requires `Pkcs11EventSigner` to either extend `EventSigner` or
+implement a shared signer interface — neither relationship exists
+today).
+
+Resolution deferred. Prompt 02 verification leaves the SDK and
+starter exactly as they are; the starter build failure is the
+explicit signal that the visibility decision must land before
+07.01 Maven Central setup ships `onde-sdk-java-core 0.1.0` with a
+public-API contract that the starter then has to match.
