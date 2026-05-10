@@ -812,7 +812,7 @@ Per-repo commits:
 | F-15-PARTIAL | RESOLVED | 09.07.5 — Reframed under WASM-as-demo per spec §7.3 verifier-roles split (Java authoritative / Python reference / WASM marketing-site demo). Full RFC 3161 cryptographic verification is a non-goal for the demo verifier; `EXTERNAL_TIME_ANCHOR_INVALID` for real-looking tokens correctly directs operators to the Java or Python verifier. Three-way cross-impl agreement on documented F + G fixtures preserved. No further work required unless future customer signal warrants in-browser RFC 3161 cryptographic verification. |
 | F-16 | RESOLVED | 09.07.1.1 — D47.1c (`OndeRuntime.emitLifecycle` + `OndeAnnotationRegistrar` emits `producer.registered` once per producer-id, `onde-sdk-java-pro@4bf10f3`); D47.2c (`ConsumerDispatcher.halted` AtomicBoolean + composed registrar reporter emits `consumer.error` AND halts the dispatcher on first handler exception, `onde-sdk-java-pro@855df70`); D47.4c (`OndeRuntime.shutdown()` + `AutoCloseable` emits `producer.suspended` per registered producer-id wrapped in the LifecycleEvent envelope, `onde-sdk-java-pro@deb16c8`; Spring `OndeRuntimeShutdownLifecycle` `SmartLifecycle`+`DisposableBean` wires Spring shutdown to the runtime, `onde-sdk-java-pro-spring-boot-starter@957586b`); D47.5c (spec §6.2 prose at lines 1056-1059 verified accurate post-fix; Appendix B D47 row extended with closure note, `onde@9e63e71`). Five previously-`@Disabled` integration tests in the starter re-enabled and pass green (`onde-sdk-java-pro-spring-boot-starter@b25668b`). All four closures logged in `SPEC_DECISIONS.md` (`onde@ab18d58`). Audit corrigendum recorded in `onde/docs/audit/0.1.0-readiness.md` (`onde@a509dd0`). No spec version bump (wiring-fixes inside the existing D47 surface). |
 | F-17 | RESOLVED | 09.07.1.2 — `DefaultStoreChainHeadProvider`, `HttpStoreTsaClient`, and `DefaultStoreAnchorEmitter` shipped in `onde-store/store-server/anchor` and wired into `OndeNodeServer.start(...)`. `OndeNodeServerConfig.Builder` now defaults `timeAnchoring` to enabled with FreeTSA primary + DigiCert fallback at 24h cadence (D50.8). New `ProducerContext.writeLifecycleEvent(payload, schemaHash)` API exposes the lifecycle-emission path without breaking the by-reference codepath. Integration test `ServerAnchorIntegrationTest` exercises the full HTTP → DER → emitter → chain path through an in-process `MockTsaServer` (BC TSP behind JDK `HttpServer` on 127.0.0.1) and asserts the resulting chain leaf payload byte-equals `ExternalTimeAnchorCodec.encode(...)` for the same inputs. Operator-facing stderr notice fires on bundled defaults and stays silent under customer-configured TSAs (D50.10). Spec patched to v3.1.3 with new D50.7-D50.12. Phase 9 broader-codec re-audit surfaced new finding F-18 (AggregationPartialCodec — same anti-pattern, deferred). |
-| F-18 | OPEN — DEFERRED | NEW finding from 09.07.1.2 Phase 9 broader-codec re-audit. `AggregationPartialCodec` (`onde-protocol`) exists and `LifecycleSchemaHashes.AGGREGATION_PARTIAL` is correct, but **no production caller invokes `AggregationPartialCodec.encode(...)` anywhere in the codebase** — only its own unit test does. The matching SDK feature is `io.onde.sdk.pro.aggregation.PartialAggregationStore`, which currently uses an internal `OndeEventCodec`-based encoding for its checkpoint state rather than emitting an `aggregation.partial` lifecycle event. Same anti-pattern as F-17 (codec exists, schema hash exists, no production wire-up); same deferral rationale (the integration target — who emits, on what cadence, against which producer chain — requires customer-config and product decisions that belong in a separate prompt). NOT closed by 09.07.1.2 — explicitly logged for follow-up. |
+| F-18 | RESOLVED | 09.07.1.3 — `PartialAggregationEmitter` SPI + `DefaultPartialAggregationEmitter` production impl + `AggregationProducerProcessor.Builder.partialEmitter(...)` wiring landed in `onde-sdk-java-pro` (`onde-sdk-java-pro@40ece30`). The processor now fires `emitPartial(...)` after every persisted checkpoint on the live path AND once per replay during `recover()` with the deterministic last folded input hash (`PartialState.foldedInputHashes()`, in-memory accessor — on-disk format version stays at 1 per D44.5). The default emitter routes through `OndeRuntime.emitLifecycle(...)` — the same seam D47.1c shipped for F-16. Two ordering rules locked: D44.8 checkpoint-then-emit (emit failures log/meter and continue; checkpoint is durable source of truth); D44.9 restart-replay byte-determinism on the `AggregationPartial` proto payload. `Builder.partialEmitter(...)` defaults to `noop()` so existing call sites and 153 pre-existing SDK tests stay green. Four new tests in `AggregationPartialEmissionTest` (`onde-sdk-java-pro@f1fe677`) — checkpoint cardinality (3 inputs → 3 emissions), completion ordering, replay byte-identity, and synchronous checkpoint-then-emit observability — all green. `PartialAggregationStore` class doc updated for the two-codec architecture (`onde-sdk-java-pro@ee6a1cc`). Spec patched to v3.1.4 (`onde@832635d`); D44.8 + D44.9 logged in `SPEC_DECISIONS.md` (`onde@028c5dd`). Phase 6 broader-codec re-audit confirmed every lifecycle codec in `onde-protocol` now has at least one production caller — no new F-19 finding. |
 
 ## Audit methodology note (post-09.07.1.1)
 
@@ -857,16 +857,18 @@ production default wire-up of the Store-side anchor scheduler
 (FreeTSA + DigiCert bundled defaults, 24h cadence, integration test
 through `MockTsaServer`).
 
-## Final state (post-09.07.1.2)
+## Final state (post-09.07.1.3)
 
 * **All audit-surfaced findings RESOLVED** except F-7 (correctly
-  deferred per D43.4 customer-signal-driven rationale) and F-18
-  (NEW — `AggregationPartialCodec` has no production caller; same
-  anti-pattern as F-17, surfaced by 09.07.1.2 Phase 9 broader-codec
-  re-audit, deferred to a separate prompt because integration target
-  needs customer-config decisions).
-* **Zero blocking findings open.** F-7 and F-18 are explicitly
-  non-blocking with documented rationale.
+  deferred per D43.4 customer-signal-driven rationale).
+* **F-18 closed at 09.07.1.3.** `AggregationPartialCodec` now has a
+  production caller via `DefaultPartialAggregationEmitter` wired into
+  `AggregationProducerProcessor`; D44.8 + D44.9 lock checkpoint-then-emit
+  ordering and replay byte-determinism. Spec at v3.1.4. Phase 6
+  broader-codec re-audit clean — every lifecycle codec in
+  `onde-protocol` has at least one production caller; no F-19 surfaced.
+* **Zero blocking findings open.** F-7 is explicitly non-blocking with
+  documented rationale.
 * **Cross-impl harness 28/28 three-way agreement** on the shared
   fixture corpus (Java + Python + WASM).
 * **WASM verifier scope explicitly framed as marketing-site demo**
@@ -1413,10 +1415,11 @@ caller EXCEPT `AggregationPartialCodec` — logged as new finding F-18.
 
 ---
 
-## F-18 — `AggregationPartialCodec` has no production caller (2026-05-10)
+## F-18 — `AggregationPartialCodec` has no production caller (RESOLVED 2026-05-10 via 09.07.1.3)
 
 **Severity:** Non-blocking (matches the F-17 anti-pattern; chain
 write path and verifier path are correct independent of this gap).
+**Status:** RESOLVED at 09.07.1.3 — see closure notes at the end of this entry.
 
 **Discovered while:** Phase 9 broader-codec re-audit during prompt
 09.07.1.2 (the F-17 closure prompt).
@@ -1462,8 +1465,7 @@ prompt. Closing F-18 inside 09.07.1.2 would scope-creep beyond the
 F-17 anchor wiring and risk shipping a default emitter shape that
 turns out wrong once customer-aggregation-runtime requirements land.
 
-**Status:** OPEN — DEFERRED to a follow-up prompt that scopes the
-SDK aggregation-runtime lifecycle-emission contract.
+**Status:** RESOLVED at 09.07.1.3 (see closure notes below).
 
 **Audit methodology continuity.** F-18 is the second instance of the
 "hook + codec + unit test exists, no production caller" anti-pattern
@@ -1471,5 +1473,46 @@ SDK aggregation-runtime lifecycle-emission contract.
 post-09.07.1.1 ("`grep -rn '<codec method>' src/main` across all
 production modules in the dependency tree") correctly surfaced this
 gap; the methodology lesson applies and is being followed as
-intended. Future prompts that touch the SDK aggregation runtime
-should consider closing F-18 alongside their primary deliverable.
+intended.
+
+**Closure (2026-05-10, prompt 09.07.1.3).** Closed by the
+`PartialAggregationEmitter` SPI + `DefaultPartialAggregationEmitter`
+production impl + `AggregationProducerProcessor.Builder.partialEmitter(...)`
+wire-up landed in `onde-sdk-java-pro@40ece30`. The processor fires
+`emitPartial(...)` after every persisted checkpoint (live path) and
+once per replay during `recover()` with the deterministic last folded
+input hash from `PartialState.foldedInputHashes()` (D44.9
+byte-identity). The default emitter encodes via
+`AggregationPartialCodec.encode(...)` and routes through
+`OndeRuntime.emitLifecycle(...)` — the same seam D47.1c shipped for
+F-16. Two ordering rules are normative: D44.8 checkpoint-then-emit
+(emit failures log/meter and continue; the checkpoint is the
+authoritative durable source of truth, the lifecycle event is
+observation); D44.9 restart-replay byte-determinism on the
+`AggregationPartial` proto payload. The on-disk RocksDB checkpoint
+format from D44.5 is unchanged at format version 1 — the new
+`foldedInputHashes()` accessor is in-memory derived from the already-
+encoded full `OndeEvent` per slot.
+
+`Builder.partialEmitter(...)` defaults to `PartialAggregationEmitter.noop()`
+so existing call sites (the `AggregationProducerProcessorTest` setup
+from 09.08 / 09.11) keep their behaviour without passing an emitter.
+
+Validation: four new tests in `AggregationPartialEmissionTest`
+(`onde-sdk-java-pro@f1fe677`) cover the four contracts —
+`emitsAggregationPartialAfterEachCheckpoint` (3 inputs → 3 emissions),
+`emitsFinalAggregatedEventAfterCompletion`,
+`duplicateEmissionAfterRestartIsByteIdentical` (D44.9), and
+`emissionIsSynchronousWithCheckpoint` (D44.8). Pre-existing 153 SDK
+pro tests stay green; F-16 and F-17 wiring intact.
+
+`PartialAggregationStore` class doc updated for the two-codec
+architecture (`onde-sdk-java-pro@ee6a1cc`). Spec patched to v3.1.4
+(`onde@832635d`); D44.8 + D44.9 logged in `SPEC_DECISIONS.md`
+(`onde@028c5dd`).
+
+**Phase 6 broader-codec re-audit (run as part of this closure).**
+Every lifecycle codec in `onde-protocol` now has at least one
+production caller across the SDK / Witness / Store / CLI dependency
+tree. No new F-19 finding — the F-17 / F-18 anti-pattern queue is
+empty.
