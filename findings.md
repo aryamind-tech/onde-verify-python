@@ -807,19 +807,51 @@ Per-repo commits:
 | F-13 | RESOLVED | Witness-side RESOLVED via 09.05 (D54.1–D54.4). SDK-side closes at 09.07.3 as a no-op under D54.7: reconnaissance confirmed no `OndeClient` / `ManagedChannel` / gRPC stub exists in `onde-sdk-java(-pro)` — integration with `onde-store` is in-process via `ProducerContext`, so there is no gRPC call site to wrap. A forward-compatible `io.onde.sdk.pro.resilience` kit (`DefaultGrpcResilienceConfig`, `RetryableSinkClassifier`, `ResilientEventSink`) ships for customers who later wire a remote `EventSink`; `OndeMetrics` gains the resilience counters per D54.9. No spec version bump (wire format unchanged). See D54.7–D54.9 + the F-13 finding entry below for detail. |
 | M2 | RESOLVED | 09.07.4 — D55 + D55.1–D55.3 lock the three onde-cli distribution channels (container-embedded, standalone signed jar in delivery package, customer-internal Maven) with a per-customer-profile selection matrix and a documented GPG-verification prerequisite. The "deferred / sales-motion" framing is replaced by an architectural answer customers read directly from the spec. Spec patches: §10.2.1 added (`onde@2d75315`), §10.3 cross-reference extended (same commit); D55 logged in `onde@29ee0a3`. README installation section: `onde-cli@1f49088`. Delivery-package `cli/README.md` template staged at `onde-witness@3ca8637` and `onde-store@49aadc3` (07.02 / 08.01 productisation pipelines fold these in at packaging time). No spec version bump (documentation-only; spec stays at v3.1.2). |
 | spec hygiene m1–m5 | RESOLVED | 09.12 v2 + 09.07 audit text fixes — §13.7/§13.9/§13.10 cleanup landed; §7.3 WASM scope note added (this audit); spec-body cross-references reconciled in 09.12 v2 Phase 8; remaining items closed per 09.07 audit. |
-| F-14 | RESOLVED (test scaffolding) — F-16 surfaced | 09.07.1 — `LifecycleEventCapture` + `ProducerRegisteredIntegrationTest` + `ConsumerErrorIntegrationTest` landed in `onde-sdk-java-pro-spring-boot-starter`. Two green smoke tests assert the wiring that v0.1.0 actually has (post-processor → registrar → consumer dispatcher; metric counter increment on handler throw). The five lifecycle-emission tests are committed `@Disabled` and document the intended end-to-end contract — F-14 reconnaissance surfaced **F-16** (the actual emission wiring is missing). |
+| F-14 | RESOLVED | 09.07.1 — `LifecycleEventCapture` + `ProducerRegisteredIntegrationTest` + `ConsumerErrorIntegrationTest` landed in `onde-sdk-java-pro-spring-boot-starter`. Two green smoke tests assert the wiring that v0.1.0 actually has (post-processor → registrar → consumer dispatcher; metric counter increment on handler throw). The five lifecycle-emission tests originally committed `@Disabled` (per the F-16 follow-up contract) **re-enabled and pass green at 09.07.1.1** alongside the F-16 wiring closures. |
 | F-15 | RESOLVED-PARTIAL — F-15-PARTIAL surfaced | 09.07.2 — D-WASM-1 (D49 multi-party canonical preimage) + D-WASM-2 (D50 ExternalTimeAnchor codec) shipped byte-for-byte in Rust/WASM. All 5 previously-skipped fixtures (3 multi-party + 2 anchor) reach Java + Python + WASM three-way agreement. The `cross_impl_skip = ["wasm"]` declarations removed from `multi-party-vectors.json` and `anchor-vectors.json`; closure recorded under `cross_impl_closed_by`. F-15 RESOLVED at the cross-impl conformance contract level. **F-15-PARTIAL** surfaced for D-WASM-3 finalisation (full RFC 3161 TimeStampToken signature + cert-chain verification in WASM) — currently surfaces `EXTERNAL_TIME_ANCHOR_INVALID` with a "wasm verifier ships codec layer only" reason for real-looking tokens; deferred to v0.1.x pending wasm32-friendly RFC 3161 / CMS Rust crate (no mature crate available on crates.io as of 2026-05-09). |
-| F-16 | OPEN — DEFERRED | NEW finding from 09.07.1 reconnaissance. The codecs / hooks for `consumer.error` and `producer.registered` exist and are unit-tested, but no production caller invokes them — the registrar's wired error reporter only records a metric, and `OndeRuntime` exposes no shutdown hook that could fire `producer.suspended`. Spec §6.2 prose is optimistic and was not corrected at audit time. Disabled integration tests in the starter document the contract for the F-16 follow-up. |
+| F-16 | RESOLVED | 09.07.1.1 — D47.1c (`OndeRuntime.emitLifecycle` + `OndeAnnotationRegistrar` emits `producer.registered` once per producer-id, `onde-sdk-java-pro@4bf10f3`); D47.2c (`ConsumerDispatcher.halted` AtomicBoolean + composed registrar reporter emits `consumer.error` AND halts the dispatcher on first handler exception, `onde-sdk-java-pro@855df70`); D47.4c (`OndeRuntime.shutdown()` + `AutoCloseable` emits `producer.suspended` per registered producer-id wrapped in the LifecycleEvent envelope, `onde-sdk-java-pro@deb16c8`; Spring `OndeRuntimeShutdownLifecycle` `SmartLifecycle`+`DisposableBean` wires Spring shutdown to the runtime, `onde-sdk-java-pro-spring-boot-starter@957586b`); D47.5c (spec §6.2 prose at lines 1056-1059 verified accurate post-fix; Appendix B D47 row extended with closure note, `onde@9e63e71`). Five previously-`@Disabled` integration tests in the starter re-enabled and pass green (`onde-sdk-java-pro-spring-boot-starter@b25668b`). All four closures logged in `SPEC_DECISIONS.md` (`onde@ab18d58`). Audit corrigendum recorded in `onde/docs/audit/0.1.0-readiness.md` (`onde@a509dd0`). No spec version bump (wiring-fixes inside the existing D47 surface). |
+| F-17 | OPEN — DEFERRED | NEW finding from 09.07.1.1 broader-codec audit. `ExternalTimeAnchorCodec` exists and `LifecycleSchemaHashes.EXTERNAL_TIME_ANCHOR` is correct, and the `AnchorEmitter` (in `onde-witness-core`) and `StoreAnchorEmitter` (in `onde-store/store-server`) interfaces are defined as PUBLIC SPIs, but **no production implementation of either SPI exists in the codebase** — only test stubs (`StubEmitter` etc.). Likewise, no production code path constructs `TimeAnchorScheduler` / `StoreTimeAnchorScheduler`. Customers wiring their own integration would supply both sides, but the v0.1.0 default integration is missing. Distinct from F-16 because the integration target (which producer chain to anchor on, who triggers the scheduler, etc.) requires customer-config decisions that belong in a separate prompt. Surfaced for follow-up; NOT closed by 09.07.1.1. See `onde/docs/audit/0.1.0-readiness.md` "Corrigendum (post-09.07.1.1) → Broader-codec audit" for detail. |
+
+## Audit methodology note (post-09.07.1.1)
+
+The 09.07.1 reconnaissance and 09.07.1.1 closure together exposed an
+audit pattern the original 09.07 alignment audit missed: when a codec
+or hook is described as "wired" in spec prose or in audit findings,
+the audit must verify the production call site exists by **`grep -rn
+'<codec method>' src/main`** (NOT `src/test`) across all production
+modules in the dependency tree. The 09.07 audit's "wired hook +
+codec + unit tests" framing for D47.1 and D47.2 conflated three
+distinct conditions:
+
+1. The codec exists and is correct.
+2. The codec is invoked from at least one production call site.
+3. The production call site is reachable from a public-API entry
+   point the customer would actually exercise.
+
+Conditions 2 and 3 require call-site reconnaissance. Verifying
+condition 1 only and inferring 2 and 3 from a "wired hook" pattern is
+unsafe — both F-16 (consumer.error / producer.registered emission) and
+F-17 (ExternalTimeAnchor emission) match exactly that pattern (codec
+exists, hook signature exists, no production caller). Future
+alignment audits SHOULD include a Phase 0 reconnaissance step that
+enumerates every encoder method in the lifecycle codecs and confirms
+at least one production call site outside `src/test/**`.
+
+The audit corrigendum in `onde/docs/audit/0.1.0-readiness.md` records
+this lesson alongside the F-16 closure. The lesson applies to any
+"hook + codec + unit test" pattern in spec text or audit findings,
+not just to the `RuntimeLifecycleCodec` family.
 
 Zero blocking findings open for code-spec alignment. The spec-hygiene
 m1–m5 items closed at the 09.07 alignment audit. M2 (onde-cli delivery
 channel) closed at 09.07.4 with D55 — the channel choice is now an
 architectural answer (three explicit channels with a per-profile
-selection matrix), not a sales-motion deferral. With M2 closed, no
-audit-surfaced item remains open for the v0.1.0 launch gate; the only
-post-09.07.x open findings are F-7 (deferred per D43.4 rationale),
-F-15-PARTIAL (D-WASM-3 RFC 3161 follow-up, deferred to v0.1.x), and
-F-16 (lifecycle emission wiring, surfaced for follow-up prompt).
+selection matrix), not a sales-motion deferral. F-14 + F-16 closed at
+09.07.1.1 with the D47.1c-D47.5c wiring closures. With those closures,
+the only post-09.07.x open findings are F-7 (deferred per D43.4
+rationale), F-15-PARTIAL (D-WASM-3 RFC 3161 follow-up, deferred to
+v0.1.x), and F-17 (ExternalTimeAnchor production-emitter wiring,
+surfaced by 09.07.1.1 broader-codec audit, deferred to follow-up).
 
 ## Prompt-completion log
 
