@@ -808,7 +808,8 @@ Per-repo commits:
 | M2 | RESOLVED | 09.07.4 — D55 + D55.1–D55.3 lock the three onde-cli distribution channels (container-embedded, standalone signed jar in delivery package, customer-internal Maven) with a per-customer-profile selection matrix and a documented GPG-verification prerequisite. The "deferred / sales-motion" framing is replaced by an architectural answer customers read directly from the spec. Spec patches: §10.2.1 added (`onde@2d75315`), §10.3 cross-reference extended (same commit); D55 logged in `onde@29ee0a3`. README installation section: `onde-cli@1f49088`. Delivery-package `cli/README.md` template staged at `onde-witness@3ca8637` and `onde-store@49aadc3` (07.02 / 08.01 productisation pipelines fold these in at packaging time). No spec version bump (documentation-only; spec stays at v3.1.2). |
 | spec hygiene m1–m5 | RESOLVED | 09.12 v2 + 09.07 audit text fixes — §13.7/§13.9/§13.10 cleanup landed; §7.3 WASM scope note added (this audit); spec-body cross-references reconciled in 09.12 v2 Phase 8; remaining items closed per 09.07 audit. |
 | F-14 | RESOLVED | 09.07.1 — `LifecycleEventCapture` + `ProducerRegisteredIntegrationTest` + `ConsumerErrorIntegrationTest` landed in `onde-sdk-java-pro-spring-boot-starter`. Two green smoke tests assert the wiring that v0.1.0 actually has (post-processor → registrar → consumer dispatcher; metric counter increment on handler throw). The five lifecycle-emission tests originally committed `@Disabled` (per the F-16 follow-up contract) **re-enabled and pass green at 09.07.1.1** alongside the F-16 wiring closures. |
-| F-15 | RESOLVED-PARTIAL — F-15-PARTIAL surfaced | 09.07.2 — D-WASM-1 (D49 multi-party canonical preimage) + D-WASM-2 (D50 ExternalTimeAnchor codec) shipped byte-for-byte in Rust/WASM. All 5 previously-skipped fixtures (3 multi-party + 2 anchor) reach Java + Python + WASM three-way agreement. The `cross_impl_skip = ["wasm"]` declarations removed from `multi-party-vectors.json` and `anchor-vectors.json`; closure recorded under `cross_impl_closed_by`. F-15 RESOLVED at the cross-impl conformance contract level. **F-15-PARTIAL** surfaced for D-WASM-3 finalisation (full RFC 3161 TimeStampToken signature + cert-chain verification in WASM) — currently surfaces `EXTERNAL_TIME_ANCHOR_INVALID` with a "wasm verifier ships codec layer only" reason for real-looking tokens; deferred to v0.1.x pending wasm32-friendly RFC 3161 / CMS Rust crate (no mature crate available on crates.io as of 2026-05-09). |
+| F-15 | RESOLVED | 09.07.2 — D-WASM-1 (D49 multi-party canonical preimage) + D-WASM-2 (D50 ExternalTimeAnchor codec) shipped byte-for-byte in Rust/WASM. All 5 previously-skipped fixtures (3 multi-party + 2 anchor) reach Java + Python + WASM three-way agreement. The `cross_impl_skip = ["wasm"]` declarations removed from `multi-party-vectors.json` and `anchor-vectors.json`; closure recorded under `cross_impl_closed_by`. F-15 RESOLVED at the cross-impl conformance contract level. |
+| F-15-PARTIAL | RESOLVED | 09.07.5 — Reframed under WASM-as-demo per spec §7.3 verifier-roles split (Java authoritative / Python reference / WASM marketing-site demo). Full RFC 3161 cryptographic verification is a non-goal for the demo verifier; `EXTERNAL_TIME_ANCHOR_INVALID` for real-looking tokens correctly directs operators to the Java or Python verifier. Three-way cross-impl agreement on documented F + G fixtures preserved. No further work required unless future customer signal warrants in-browser RFC 3161 cryptographic verification. |
 | F-16 | RESOLVED | 09.07.1.1 — D47.1c (`OndeRuntime.emitLifecycle` + `OndeAnnotationRegistrar` emits `producer.registered` once per producer-id, `onde-sdk-java-pro@4bf10f3`); D47.2c (`ConsumerDispatcher.halted` AtomicBoolean + composed registrar reporter emits `consumer.error` AND halts the dispatcher on first handler exception, `onde-sdk-java-pro@855df70`); D47.4c (`OndeRuntime.shutdown()` + `AutoCloseable` emits `producer.suspended` per registered producer-id wrapped in the LifecycleEvent envelope, `onde-sdk-java-pro@deb16c8`; Spring `OndeRuntimeShutdownLifecycle` `SmartLifecycle`+`DisposableBean` wires Spring shutdown to the runtime, `onde-sdk-java-pro-spring-boot-starter@957586b`); D47.5c (spec §6.2 prose at lines 1056-1059 verified accurate post-fix; Appendix B D47 row extended with closure note, `onde@9e63e71`). Five previously-`@Disabled` integration tests in the starter re-enabled and pass green (`onde-sdk-java-pro-spring-boot-starter@b25668b`). All four closures logged in `SPEC_DECISIONS.md` (`onde@ab18d58`). Audit corrigendum recorded in `onde/docs/audit/0.1.0-readiness.md` (`onde@a509dd0`). No spec version bump (wiring-fixes inside the existing D47 surface). |
 | F-17 | OPEN — DEFERRED | NEW finding from 09.07.1.1 broader-codec audit. `ExternalTimeAnchorCodec` exists and `LifecycleSchemaHashes.EXTERNAL_TIME_ANCHOR` is correct, and the `AnchorEmitter` (in `onde-witness-core`) and `StoreAnchorEmitter` (in `onde-store/store-server`) interfaces are defined as PUBLIC SPIs, but **no production implementation of either SPI exists in the codebase** — only test stubs (`StubEmitter` etc.). Likewise, no production code path constructs `TimeAnchorScheduler` / `StoreTimeAnchorScheduler`. Customers wiring their own integration would supply both sides, but the v0.1.0 default integration is missing. Distinct from F-16 because the integration target (which producer chain to anchor on, who triggers the scheduler, etc.) requires customer-config decisions that belong in a separate prompt. Surfaced for follow-up; NOT closed by 09.07.1.1. See `onde/docs/audit/0.1.0-readiness.md` "Corrigendum (post-09.07.1.1) → Broader-codec audit" for detail. |
 
@@ -1294,3 +1295,28 @@ follow-up that wires them into a working ASN.1 token verifier.
    the full verification path.
 
 **Status:** OPEN — DEFERRED to post-0.1.0 follow-up (v0.1.x).
+
+**RESOLVED 2026-05-09 (prompt 09.07.5 reframe under WASM-as-demo).**
+Re-evaluated under the §7.3 verifier-roles framing landed by prompt
+09.07.5: the WASM verifier is scoped as a **marketing-site demo** at
+`verify.aryamind.ma` whose v0.1.0 mission is single-segment +
+multi-segment proof verification with cross-impl byte-identity against
+the Java + Python references. Full RFC 3161 TimeStampToken cryptographic
+verification (TSA signature + CMS cert chain) is out of scope for the
+demo by design, and the placeholder `EXTERNAL_TIME_ANCHOR_INVALID`
+verdict directs operators with real-token verification needs to the
+**Java authoritative** or **Python reference** verifier. Three-way
+cross-impl agreement on the documented F + G fixtures is preserved.
+
+The original deferral framing ("blocked on a wasm32-friendly RFC 3161
+crate") implied a v0.1.x crypto-completeness debt; the corrected framing
+is that the verifier-roles split makes that completeness a **non-goal**
+for the demo verifier. The work in the "Resolution path (post-0.1.0)"
+section above remains a viable v0.1.x extension if a customer surfaces
+demand for full in-browser RFC 3161 verification, but it is no longer
+a deferred-follow-up the audit must track. F-15-PARTIAL is reframed
+as RESOLVED under the WASM-as-demo scope — no further work required
+unless future customer signal warrants it. See §7.3 of the spec
+(prompt 09.07.5) for the verifier-roles statement and `onde-verify`
+README "Cross-implementation compatibility" for the customer-facing
+articulation.
