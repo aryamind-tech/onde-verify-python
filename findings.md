@@ -804,7 +804,7 @@ Per-repo commits:
 | 09.11 deviation 5 | RESOLVED | 09.11.1 — `CasStore` triple-aware CAS + `StoreBackedChainHeadStore` persists full ChainHead triple (D47.3 amendment, v3.0.6.1) |
 | 09.02 | RESOLVED | 09.02.1 — WASM third leg of cross-impl harness (D-CC1..D-CC4, v3.0.7); 28/28 three-way agreement; Phase-3 D43.8 leaf-prefix port closes pre-existing WASM verifier gap |
 | C-1 | RESOLVED | Per-repo commits across onde-adapters / onde-connect / onde-contracts |
-| F-13 | PARTIAL | Witness-side RESOLVED via 09.05; SDK-side DEFERRED to 09.05.1 / v0.1.1 per D54.5 |
+| F-13 | RESOLVED | Witness-side RESOLVED via 09.05 (D54.1–D54.4). SDK-side closes at 09.07.3 as a no-op under D54.7: reconnaissance confirmed no `OndeClient` / `ManagedChannel` / gRPC stub exists in `onde-sdk-java(-pro)` — integration with `onde-store` is in-process via `ProducerContext`, so there is no gRPC call site to wrap. A forward-compatible `io.onde.sdk.pro.resilience` kit (`DefaultGrpcResilienceConfig`, `RetryableSinkClassifier`, `ResilientEventSink`) ships for customers who later wire a remote `EventSink`; `OndeMetrics` gains the resilience counters per D54.9. No spec version bump (wire format unchanged). See D54.7–D54.9 + the F-13 finding entry below for detail. |
 | M2 | DEFERRED | Sales-motion decision; not pre-launch (no architectural blocker for v0.1.0). Audit 09.07 confirms no impact on spec/code alignment. |
 | spec hygiene m1–m5 | RESOLVED | 09.12 v2 + 09.07 audit text fixes — §13.7/§13.9/§13.10 cleanup landed; §7.3 WASM scope note added (this audit); spec-body cross-references reconciled in 09.12 v2 Phase 8; remaining items closed per 09.07 audit. |
 | F-14 | RESOLVED (test scaffolding) — F-16 surfaced | 09.07.1 — `LifecycleEventCapture` + `ProducerRegisteredIntegrationTest` + `ConsumerErrorIntegrationTest` landed in `onde-sdk-java-pro-spring-boot-starter`. Two green smoke tests assert the wiring that v0.1.0 actually has (post-processor → registrar → consumer dispatcher; metric counter increment on handler throw). The five lifecycle-emission tests are committed `@Disabled` and document the intended end-to-end contract — F-14 reconnaissance surfaced **F-16** (the actual emission wiring is missing). |
@@ -953,43 +953,71 @@ rather than a remediation effort.
 
 ---
 
-## F-13 — Resilience4j integration (prompt 09.05): Witness side RESOLVED, SDK side deferred (2026-05-09)
+## F-13 — Resilience4j integration (prompt 09.05): RESOLVED (Witness side 09.05; SDK side 09.07.3 as no-op + forward kit)
 
-**Resolution status:**
-- Witness-side scope (Phases 1, 3, 4, 5, 6, 7 of prompt 09.05): **RESOLVED 2026-05-09**.
-  Implemented in `onde-witness` via the `io.onde.witness.core.resilience` package (decorators
-  `ResilientEventSource` + `ResilientProofWriter`, `ResilienceConfig` record, `WitnessMetrics`
-  SPI with `MicrometerWitnessMetrics` impl, `RetryableClassifier`). Spec patched to v3.1.2;
-  D54 added to `onde/docs/SPEC_DECISIONS.md` capturing pattern selection, configuration
-  surface, and metrics catalogue.
-- SDK-side scope (Phase 2 of prompt 09.05 — gRPC client wrapping in `onde-sdk-java`):
-  **DEFERRED to v0.1.1 / prompt 09.05.1**. The SDK `OndeClient` still ships without
-  Resilience4j wrappers around its gRPC calls to the Store. Wire format is unaffected —
-  cross-impl conformance gates remain green. Listed here so the alignment audit (09.07) and
-  the cross-impl reviewer have explicit context.
+**Resolution status:** RESOLVED in two steps.
+
+- **Witness-side scope (Phases 1, 3, 4, 5, 6, 7 of prompt 09.05): RESOLVED 2026-05-09.**
+  Implemented in `onde-witness` via the `io.onde.witness.core.resilience` package
+  (decorators `ResilientEventSource` + `ResilientProofWriter`, `ResilienceConfig` record,
+  `WitnessMetrics` SPI with `MicrometerWitnessMetrics` impl, `RetryableClassifier`). Spec
+  patched to v3.1.2; D54 added to `onde/docs/SPEC_DECISIONS.md` capturing pattern selection,
+  configuration surface, and metrics catalogue.
+
+- **SDK-side scope (Phase 2 of prompt 09.05 — gRPC client wrapping in `onde-sdk-java`):
+  CLOSED 2026-05-09 under D54.7 as a no-op + forward kit (prompt 09.07.3).** Phase 0
+  reconnaissance disproved the prompt's central assumption: there is no `OndeClient`, no
+  `*Stub*`, no `ManagedChannel`, no `io.grpc` import, and no Resilience4j dependency in
+  either `onde-sdk-java` or `onde-sdk-java-pro`. Integration with `onde-store` is in-process
+  via `io.onde.store.producer.ProducerContext` (the pro module's `EventProducer.wrap(...)`
+  takes a `ProducerContext` directly); chain heads persist via the embedded RocksDB
+  `EmbeddedChainHeadStore`. The SDK does NOT perform network I/O in v0.1.0, so there is no
+  transient-failure surface to harden.
+
+  Per the 09.07.3 prompt's "Critical honesty rule," the closure ships as a documented no-op
+  rather than a fabricated `OndeClient`. A small forward-compatible kit lands under
+  `io.onde.sdk.pro.resilience` for customers who later wire a remote `EventSink` (gRPC,
+  HTTP, Kafka, …):
+
+  - `DefaultGrpcResilienceConfig` — Resilience4j defaults matching the original prompt 09.05
+    SDK specification (3 attempts, exponential backoff 100 ms × 2.0; 50 % failure
+    threshold, 80 % slow-call threshold (5 s), 30 s open-state, 20-call sliding window, 10
+    minimum calls; 10 s per-call timeout).
+  - `RetryableSinkClassifier` — gRPC + HTTP + IO retryability matrix per D54.8 (reflective
+    gRPC + HTTP probes keep the classifier free of any client-library compile dependency;
+    SDK conservative default: unknown exception classes do NOT retry, divergent from
+    witness which would).
+  - `ResilientEventSink` — decorator wrapping any `EventSink` with Resilience4j retry +
+    circuit-breaker + per-attempt timeout (`Future.get(timeout)` synchronous semantics
+    mirroring the witness-side `ResilientProofWriter` pattern).
+
+  `OndeMetrics` (D47.6) gains `recordSinkRetry` / `recordSinkTimeout` /
+  `recordSinkCircuitBreakerTransition` (D54.9). The Spring Boot starter's Micrometer wrapper
+  re-exposes these as `onde_sdk_grpc_retries_total{sink_id=…,outcome=…}` /
+  `onde_sdk_grpc_circuit_breaker_state{sink_id=…,state=…}` /
+  `onde_sdk_grpc_timeouts_total{sink_id=…}` — matching the original prompt 09.05 metric-name
+  surface.
+
+  No spec version bump: wire format unchanged, default in-process integration path
+  unchanged. The kit is dormant until a customer opts in.
 
 **Severity:** Low (operational hardening; not a correctness bug; not a wire-format issue).
 
-**Discovered while:** executing prompt 09.05 with the Witness-narrowed tier scope. The full
-prompt text targets both modules; the tier slot was deliberately bounded to the Witness side.
+**Discovered while:** executing prompt 09.05 with the Witness-narrowed tier scope.
 
-**SDK-side acceptance criteria carried over to 09.05.1:**
+**Closing commits (09.07.3, all local-only per operator override; no push):**
 
-1. `onde-sdk-java` adds the same Resilience4j BOM that `onde-witness` now declares
-   (`resilience4j-bom:2.2.0`).
-2. `OndeClient` gRPC writes/reads wrapped in retry + circuit breaker + time-limiter, with
-   the retryability matrix from prompt 09.05 §2 (`UNAVAILABLE`, `DEADLINE_EXCEEDED`,
-   `RESOURCE_EXHAUSTED` retryable; `INVALID_ARGUMENT`, `FAILED_PRECONDITION`,
-   `PERMISSION_DENIED`, `UNAUTHENTICATED`, `NOT_FOUND` fatal).
-3. `OndeClient.builder()` exposes `retryConfig()`, `circuitBreakerConfig()`,
-   `timeLimiterConfig()` so customers can override defaults.
-4. Metrics emitted: `onde_sdk_grpc_retries_total`, `onde_sdk_grpc_circuit_breaker_state`,
-   `onde_sdk_grpc_timeouts_total`.
-5. Tests covering retry, circuit-breaker open/half-open transitions, and non-retryable
-   short-circuit (mock Store gRPC).
+- `onde` `8472b1a` docs(spec): D54.7-D54.9 close D54.5 SDK-side resilience as no-op + forward kit (09.07.3)
+- `onde-sdk-java-pro` `ac0caec` feat(resilience): DefaultGrpcResilienceConfig + RetryableSinkClassifier (D54.5/D54.7/D54.8, 09.07.3)
+- `onde-sdk-java-pro` `f0efc77` feat(resilience): ResilientEventSink decorator + OndeMetrics sink counters (D54.5/D54.7/D54.9, 09.07.3)
+- `onde-sdk-java-pro` `69cb12b` test(resilience): unit tests for kit (classifier, config, decorator) (D54.5/D54.7, 09.07.3)
+- `onde-sdk-java-pro` `47c5acd` docs(execution-notes): document 09.07.3 F-13 SDK-side closure as no-op + forward kit
+- `onde` `375ea75` docs(spec): reflect D54.7-D54.9 SDK-side closure + add D54 Appendix B row (09.07.3)
 
-**Cross-reference:** `onde/docs/SPEC_DECISIONS.md` D54 (D54.5 specifically calls out the SDK
-deferral); `onde-witness/EXECUTION_NOTES.md` documents the narrowing rationale.
+**Cross-reference:** `onde/docs/SPEC_DECISIONS.md` D54.7 (closure rationale + forward-kit
+description), D54.8 (SDK retryability matrix with conservative unknown default), D54.9
+(`OndeMetrics` resilience surface); `onde-sdk-java-pro/EXECUTION_NOTES.md` (operator-facing
+deviation note); `onde-witness/EXECUTION_NOTES.md` (original 09.05 narrowing rationale).
 
 
 ---
