@@ -848,11 +848,55 @@ m1–m5 items closed at the 09.07 alignment audit. M2 (onde-cli delivery
 channel) closed at 09.07.4 with D55 — the channel choice is now an
 architectural answer (three explicit channels with a per-profile
 selection matrix), not a sales-motion deferral. F-14 + F-16 closed at
-09.07.1.1 with the D47.1c-D47.5c wiring closures. With those closures,
-the only post-09.07.x open findings are F-7 (deferred per D43.4
-rationale), F-15-PARTIAL (D-WASM-3 RFC 3161 follow-up, deferred to
-v0.1.x), and F-17 (ExternalTimeAnchor production-emitter wiring,
-surfaced by 09.07.1.1 broader-codec audit, deferred to follow-up).
+09.07.1.1 with the D47.1c-D47.5c wiring closures. F-15-PARTIAL closed at
+09.07.5 via reframing under the WASM-as-demo decision in spec §7.3
+verifier-roles (Java authoritative / Python reference / WASM
+marketing-site demo).
+
+## Final state (post-09.07.5)
+
+* **All audit-surfaced findings RESOLVED** except F-7 (correctly
+  deferred per D43.4 customer-signal-driven rationale) and F-17
+  (anchor emitter SPI exists without production implementation —
+  same anti-pattern as F-16, surfaced by 09.07.1.1 broader-codec
+  audit, deferred to a separate prompt because integration target
+  needs customer-config decisions).
+* **Zero blocking findings open.** F-7 and F-17 are explicitly
+  non-blocking with documented rationale.
+* **Cross-impl harness 28/28 three-way agreement** on the shared
+  fixture corpus (Java + Python + WASM).
+* **WASM verifier scope explicitly framed as marketing-site demo**
+  per spec §7.3; authoritative verification routed to Java CLI +
+  Python verifier. Customer-facing articulation in `onde-verify`
+  README "Cross-implementation compatibility" section.
+* **All 09.11 deviations RESOLVED** (deviations 1, 2, 4 clean from
+  09.11; deviation 3 closed by 09.11.0a; deviation 5 closed by
+  09.11.1).
+* **SDK-side resilience closed under D54.7** as no-op + forward kit
+  per 09.07.3 architectural reality (no `OndeClient` / gRPC stub
+  exists; in-process integration via `ProducerContext`). Forward
+  kit shipped in `io.onde.sdk.pro.resilience` for customers who
+  later wire a remote `EventSink`.
+* **`onde-cli` delivery channel locked** to three explicit channels
+  per D55 + 09.07.4: container-embedded, standalone signed jar,
+  customer-internal Maven.
+* **Audit corrigendum landed** in `onde/docs/audit/0.1.0-readiness.md`
+  documenting the F-14 → F-16 reconnaissance discovery and the
+  methodology lesson for future audits ("codec exists + hook
+  exists" is not evidence of "feature shipped" — verify production
+  call sites with `grep -rn '<codec method>' src/main`).
+
+**Pending operational steps before v0.1.0 launch** (not findings,
+but launch-blocking):
+
+* Push to remotes per `onde/docs/audit/push-checklist.md` (drafted
+  by 09.07.5 Phase 6; operator runs the checklist as a deliberate
+  batch).
+* Spec tag promotion (`v3.1.2` git tag in onde meta-repo) — gated
+  on push completion.
+* 07.01 Sonatype RC1 dry-run + drop + procedure documentation —
+  the next prompt in the launch sequence.
+
 
 ## Prompt-completion log
 
