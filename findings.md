@@ -1575,3 +1575,34 @@ caller set is bounded by D52 design intent, and the security
 invariant is genuinely preserved. Options (2) and (3) remain
 viable v0.1.x refactors if the public-API surface area becomes a
 real maintenance burden.
+
+## Pre-launch state (Stage A complete, 2026-05-11)
+
+* All audit findings RESOLVED except F-7 (deferred per D43.4)
+* **151 commits pushed across 11 repos** in dependency order:
+  - onde-protocol (foundation, 7 commits)
+  - onde-verify (depends on protocol, 13 commits)
+  - onde-sdk-java (depends on protocol, 6 commits)
+  - onde-store (depends on protocol + verify + sdk-java, 17 commits)
+  - onde-sdk-java-pro (depends on protocol + verify + sdk-java + store, 15 commits)
+  - onde-sdk-java-pro-spring-boot-starter (terminal consumer, 1 commit)
+  - onde-cli (terminal consumer, 7 commits)
+  - onde-witness (terminal consumer, 12 commits)
+  - onde-verify-python (terminal, 20 commits)
+  - onde-verify-wasm (terminal, on `master` branch, 7 commits)
+  - onde meta-repo (last, 46 commits)
+* GitHub Packages snapshot repository configured for **5 publishing
+  repos** (onde-protocol, onde-sdk-java, onde-store, onde-sdk-java-pro,
+  onde-verify) plus `<repositories>` entries on every consumer pom
+* CI green verification: **deferred to operator** (the dev environment
+  for this push had no `gh` auth; per-repo CI runs must be confirmed
+  via the GitHub web UI before Stage B begins). Push itself succeeded
+  cleanly on every repo with no remote rejections.
+* **Spec stays at v3.0** (LAUNCH.01 v2 Phase 0 spec rewind);
+  decision history is the chronological table in Appendix D
+* OWP at v1.1.2 (separate version surface, unchanged)
+* Cross-impl harness 28/28 three-way agreement preserved
+
+Next: Stage B infrastructure preparation (§§7-9 of MANUAL_ACTIONS.md)
+can begin in parallel. Stage C validation (§§5, 10, 11) gates Stage E
+GA release.
