@@ -44,6 +44,9 @@ jobs:
           # default — refine when the first cross-repo PR campaign needs it.
           ref: main
           path: onde-verify
+          # Default GITHUB_TOKEN has read access only to the workflow's own
+          # repo; cloning the private sibling needs a PAT with `repo` scope.
+          token: ${{ secrets.ONDE_CROSS_REPO_PAT }}
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
