@@ -534,7 +534,7 @@ envelope inputs.
 
 See onde-sdk-java-pro commits `ab279d0` (ProducerInvoker + OndeRuntime),
 `44c1dc8` (extended ConsumerDispatcher), `925426d` (byte-identity test);
-onde commit `788f5df` (§6.2 rewrite + D47 in Appendix B + v3.0.5 changelog).
+onde commit `788f5df` (§6.2 rewrite + D47 in Appendix B + Appendix D entry).
 
 
 ## F-9 — `OndeNodeServer.start()` throws on `tlsEnabled=true` (RESOLVED 2026-05-08)
@@ -637,7 +637,7 @@ scaffold), `cb4ee0b` (OndeAutoConfiguration + collaborator beans),
 integration test), `1b9ce2f` (comprehensive README); onde-sdk-java-pro
 commit `b8982ec` (README cross-reference); onde commits `d65749a`
 (D47.4 revised in SPEC_DECISIONS.md + Appendix A) and `5d74e3d`
-(v3.0.5 → v3.0.6 spec patch).
+(spec Appendix D entry).
 
 
 ## 09.11 deviation 5 — StoreBackedChainHeadStore best-effort zero seq + hlc (RESOLVED 2026-05-10)
@@ -701,7 +701,7 @@ already correct), `onde-sdk-java-pro` (`EmbeddedChainHeadStore`
 already persisted the triple, and `ProducerInvoker` already computed
 the advance correctly). Only `onde-store` and the spec required edits.
 
-Spec patch: v3.0.6 → v3.0.6.1 (D47.3 amendment). §6.2 prose extended;
+Spec patch: D47.3 amendment recorded in Appendix D. §6.2 prose extended;
 Appendix B D47 row updated; Appendix D entry added.
 
 See onde-store commit (this prompt's single commit on that repo) and
@@ -743,8 +743,7 @@ agreement invariant unproven.
   `cross-impl-harness.yml`; both green = three-way agreement enforced).
 - **Customer-facing statement** in `onde-verify/README.md`
   ("Cross-implementation compatibility" section, after Quickstart).
-- **Spec patch** v3.0.6.1 → v3.0.7 with new §7.7 subsection,
-  Appendix B D-CC row, Appendix D entry.
+- **Spec patch** new §7.7 subsection, Appendix B D-CC row, Appendix D entry.
 
 This finding was discovered via the validation-gate / 09.07 alignment-audit
 preparation (the same audit that surfaced 09.11 deviations 3 and 5);
@@ -752,7 +751,7 @@ preparation (the same audit that surfaced 09.11 deviations 3 and 5);
 
 Per-repo commits (local-only per operator override; no push):
 
-- onde meta — D-CC decisions + spec v3.0.7 patch
+- onde meta — D-CC decisions + spec Appendix D entry
 - onde-verify-wasm — Phase 2 wrapper + Phase 3 verifier patch + Phase 4 CI workflow
 - onde-verify — Phase 5 README cross-compat section
 - onde-verify-python — this findings.md entry
@@ -798,21 +797,21 @@ Per-repo commits:
 | F-9 | RESOLVED | 09.10 — D46.8 throw-on-tlsEnabled fix + full mTLS wire-up |
 | M1  | RESOLVED | 09.11 (D47) — annotation runtime ships; §6.2 prose rewritten. Re-confirmed RESOLVED in 09.12 v2 Phase 8: 09.13 (D49) further extended §6.2 with multi-party annotation semantics; the post-09.13 §6.2 is a coherent narrative (single-party → multi-party → consumer modes → aggregation → persistence). |
 | M2  | RESOLVED | 09.07.4 (D55) — onde-cli delivery channel locked to three explicit channels: container-embedded (`/opt/onde/bin/onde-cli.jar`), standalone signed jar in delivery package, customer-internal Maven. See the M2 row below for the closure detail and commit references. |
-| M3  | RESOLVED | 09.10 (D46) — node-to-node mTLS shipped, closing the §9.6 vs §13.10 gap (= F-9 in this file). Re-confirmed RESOLVED in 09.12 v2 Phase 8: §13.10 entry removed from the deferred-features table in spec v3.1.0 because mTLS is shipped. |
-| spec hygiene m1–m5 | SURFACED FOR 09.07 | The five-review synthesis (post-09.06.5) identified five spec-hygiene items (cross-reference consistency between §13 deferred-features entries and the spec body sections that reference them; consistency of "v3.0" vs "v3.1.0" version-string mentions in spec body prose; ordering-mode terminology consistency between §6.2, §9.2, §9.3, §13; `onde-sdk-java-pro-spring-boot-starter` cross-references across §6.2 / §10.3 / Appendix A; consistency of "private direct delivery" wording across §10.2, §S9, §S10 in STRATEGY_DECISIONS). 09.12 v2 cannot reasonably catch all of these without overstepping its consolidation scope; surfaced as 09.07 alignment-audit input rather than resolved here per the prompt's anti-pattern rule "Don't add new architectural decisions in 09.12. If something surfaces that needs a decision, surface it as a finding for 09.07 to address." |
+| M3  | RESOLVED | 09.10 (D46) — node-to-node mTLS shipped, closing the §9.6 vs §13.10 gap (= F-9 in this file). Re-confirmed RESOLVED in 09.12 v2 Phase 8: §13.10 entry removed from the deferred-features table because mTLS is shipped. |
+| spec hygiene m1–m5 | SURFACED FOR 09.07 | The five-review synthesis (post-09.06.5) identified five spec-hygiene items (cross-reference consistency between §13 deferred-features entries and the spec body sections that reference them; ordering-mode terminology consistency between §6.2, §9.2, §9.3, §13; `onde-sdk-java-pro-spring-boot-starter` cross-references across §6.2 / §10.3 / Appendix A; consistency of "private direct delivery" wording across §10.2, §S9, §S10 in STRATEGY_DECISIONS). 09.12 v2 cannot reasonably catch all of these without overstepping its consolidation scope; surfaced as 09.07 alignment-audit input rather than resolved here per the prompt's anti-pattern rule "Don't add new architectural decisions in 09.12. If something surfaces that needs a decision, surface it as a finding for 09.07 to address." |
 | 09.11 deviation 3 | RESOLVED | 09.11.0a — Spring Boot starter shipped as separate sibling repo (D47.4 revised) |
-| 09.11 deviation 5 | RESOLVED | 09.11.1 — `CasStore` triple-aware CAS + `StoreBackedChainHeadStore` persists full ChainHead triple (D47.3 amendment, v3.0.6.1) |
-| 09.02 | RESOLVED | 09.02.1 — WASM third leg of cross-impl harness (D-CC1..D-CC4, v3.0.7); 28/28 three-way agreement; Phase-3 D43.8 leaf-prefix port closes pre-existing WASM verifier gap |
+| 09.11 deviation 5 | RESOLVED | 09.11.1 — `CasStore` triple-aware CAS + `StoreBackedChainHeadStore` persists full ChainHead triple (D47.3 amendment) |
+| 09.02 | RESOLVED | 09.02.1 — WASM third leg of cross-impl harness (D-CC1..D-CC4); 28/28 three-way agreement; Phase-3 D43.8 leaf-prefix port closes pre-existing WASM verifier gap |
 | C-1 | RESOLVED | Per-repo commits across onde-adapters / onde-connect / onde-contracts |
 | F-13 | RESOLVED | Witness-side RESOLVED via 09.05 (D54.1–D54.4). SDK-side closes at 09.07.3 as a no-op under D54.7: reconnaissance confirmed no `OndeClient` / `ManagedChannel` / gRPC stub exists in `onde-sdk-java(-pro)` — integration with `onde-store` is in-process via `ProducerContext`, so there is no gRPC call site to wrap. A forward-compatible `io.onde.sdk.pro.resilience` kit (`DefaultGrpcResilienceConfig`, `RetryableSinkClassifier`, `ResilientEventSink`) ships for customers who later wire a remote `EventSink`; `OndeMetrics` gains the resilience counters per D54.9. No spec version bump (wire format unchanged). See D54.7–D54.9 + the F-13 finding entry below for detail. |
-| M2 | RESOLVED | 09.07.4 — D55 + D55.1–D55.3 lock the three onde-cli distribution channels (container-embedded, standalone signed jar in delivery package, customer-internal Maven) with a per-customer-profile selection matrix and a documented GPG-verification prerequisite. The "deferred / sales-motion" framing is replaced by an architectural answer customers read directly from the spec. Spec patches: §10.2.1 added (`onde@2d75315`), §10.3 cross-reference extended (same commit); D55 logged in `onde@29ee0a3`. README installation section: `onde-cli@1f49088`. Delivery-package `cli/README.md` template staged at `onde-witness@3ca8637` and `onde-store@49aadc3` (07.02 / 08.01 productisation pipelines fold these in at packaging time). No spec version bump (documentation-only; spec stays at v3.1.2). |
+| M2 | RESOLVED | 09.07.4 — D55 + D55.1–D55.3 lock the three onde-cli distribution channels (container-embedded, standalone signed jar in delivery package, customer-internal Maven) with a per-customer-profile selection matrix and a documented GPG-verification prerequisite. The "deferred / sales-motion" framing is replaced by an architectural answer customers read directly from the spec. Spec patches: §10.2.1 added (`onde@2d75315`), §10.3 cross-reference extended (same commit); D55 logged in `onde@29ee0a3`. README installation section: `onde-cli@1f49088`. Delivery-package `cli/README.md` template staged at `onde-witness@3ca8637` and `onde-store@49aadc3` (07.02 / 08.01 productisation pipelines fold these in at packaging time). Documentation-only — spec baseline stays at v3.0. |
 | spec hygiene m1–m5 | RESOLVED | 09.12 v2 + 09.07 audit text fixes — §13.7/§13.9/§13.10 cleanup landed; §7.3 WASM scope note added (this audit); spec-body cross-references reconciled in 09.12 v2 Phase 8; remaining items closed per 09.07 audit. |
 | F-14 | RESOLVED | 09.07.1 — `LifecycleEventCapture` + `ProducerRegisteredIntegrationTest` + `ConsumerErrorIntegrationTest` landed in `onde-sdk-java-pro-spring-boot-starter`. Two green smoke tests assert the wiring that v0.1.0 actually has (post-processor → registrar → consumer dispatcher; metric counter increment on handler throw). The five lifecycle-emission tests originally committed `@Disabled` (per the F-16 follow-up contract) **re-enabled and pass green at 09.07.1.1** alongside the F-16 wiring closures. |
 | F-15 | RESOLVED | 09.07.2 — D-WASM-1 (D49 multi-party canonical preimage) + D-WASM-2 (D50 ExternalTimeAnchor codec) shipped byte-for-byte in Rust/WASM. All 5 previously-skipped fixtures (3 multi-party + 2 anchor) reach Java + Python + WASM three-way agreement. The `cross_impl_skip = ["wasm"]` declarations removed from `multi-party-vectors.json` and `anchor-vectors.json`; closure recorded under `cross_impl_closed_by`. F-15 RESOLVED at the cross-impl conformance contract level. |
 | F-15-PARTIAL | RESOLVED | 09.07.5 — Reframed under WASM-as-demo per spec §7.3 verifier-roles split (Java authoritative / Python reference / WASM marketing-site demo). Full RFC 3161 cryptographic verification is a non-goal for the demo verifier; `EXTERNAL_TIME_ANCHOR_INVALID` for real-looking tokens correctly directs operators to the Java or Python verifier. Three-way cross-impl agreement on documented F + G fixtures preserved. No further work required unless future customer signal warrants in-browser RFC 3161 cryptographic verification. |
 | F-16 | RESOLVED | 09.07.1.1 — D47.1c (`OndeRuntime.emitLifecycle` + `OndeAnnotationRegistrar` emits `producer.registered` once per producer-id, `onde-sdk-java-pro@4bf10f3`); D47.2c (`ConsumerDispatcher.halted` AtomicBoolean + composed registrar reporter emits `consumer.error` AND halts the dispatcher on first handler exception, `onde-sdk-java-pro@855df70`); D47.4c (`OndeRuntime.shutdown()` + `AutoCloseable` emits `producer.suspended` per registered producer-id wrapped in the LifecycleEvent envelope, `onde-sdk-java-pro@deb16c8`; Spring `OndeRuntimeShutdownLifecycle` `SmartLifecycle`+`DisposableBean` wires Spring shutdown to the runtime, `onde-sdk-java-pro-spring-boot-starter@957586b`); D47.5c (spec §6.2 prose at lines 1056-1059 verified accurate post-fix; Appendix B D47 row extended with closure note, `onde@9e63e71`). Five previously-`@Disabled` integration tests in the starter re-enabled and pass green (`onde-sdk-java-pro-spring-boot-starter@b25668b`). All four closures logged in `SPEC_DECISIONS.md` (`onde@ab18d58`). Audit corrigendum recorded in `onde/docs/audit/0.1.0-readiness.md` (`onde@a509dd0`). No spec version bump (wiring-fixes inside the existing D47 surface). |
-| F-17 | RESOLVED | 09.07.1.2 — `DefaultStoreChainHeadProvider`, `HttpStoreTsaClient`, and `DefaultStoreAnchorEmitter` shipped in `onde-store/store-server/anchor` and wired into `OndeNodeServer.start(...)`. `OndeNodeServerConfig.Builder` now defaults `timeAnchoring` to enabled with FreeTSA primary + DigiCert fallback at 24h cadence (D50.8). New `ProducerContext.writeLifecycleEvent(payload, schemaHash)` API exposes the lifecycle-emission path without breaking the by-reference codepath. Integration test `ServerAnchorIntegrationTest` exercises the full HTTP → DER → emitter → chain path through an in-process `MockTsaServer` (BC TSP behind JDK `HttpServer` on 127.0.0.1) and asserts the resulting chain leaf payload byte-equals `ExternalTimeAnchorCodec.encode(...)` for the same inputs. Operator-facing stderr notice fires on bundled defaults and stays silent under customer-configured TSAs (D50.10). Spec patched to v3.1.3 with new D50.7-D50.12. Phase 9 broader-codec re-audit surfaced new finding F-18 (AggregationPartialCodec — same anti-pattern, deferred). |
-| F-18 | RESOLVED | 09.07.1.3 — `PartialAggregationEmitter` SPI + `DefaultPartialAggregationEmitter` production impl + `AggregationProducerProcessor.Builder.partialEmitter(...)` wiring landed in `onde-sdk-java-pro` (`onde-sdk-java-pro@40ece30`). The processor now fires `emitPartial(...)` after every persisted checkpoint on the live path AND once per replay during `recover()` with the deterministic last folded input hash (`PartialState.foldedInputHashes()`, in-memory accessor — on-disk format version stays at 1 per D44.5). The default emitter routes through `OndeRuntime.emitLifecycle(...)` — the same seam D47.1c shipped for F-16. Two ordering rules locked: D44.8 checkpoint-then-emit (emit failures log/meter and continue; checkpoint is durable source of truth); D44.9 restart-replay byte-determinism on the `AggregationPartial` proto payload. `Builder.partialEmitter(...)` defaults to `noop()` so existing call sites and 153 pre-existing SDK tests stay green. Four new tests in `AggregationPartialEmissionTest` (`onde-sdk-java-pro@f1fe677`) — checkpoint cardinality (3 inputs → 3 emissions), completion ordering, replay byte-identity, and synchronous checkpoint-then-emit observability — all green. `PartialAggregationStore` class doc updated for the two-codec architecture (`onde-sdk-java-pro@ee6a1cc`). Spec patched to v3.1.4 (`onde@832635d`); D44.8 + D44.9 logged in `SPEC_DECISIONS.md` (`onde@028c5dd`). Phase 6 broader-codec re-audit confirmed every lifecycle codec in `onde-protocol` now has at least one production caller — no new F-19 finding. |
+| F-17 | RESOLVED | 09.07.1.2 — `DefaultStoreChainHeadProvider`, `HttpStoreTsaClient`, and `DefaultStoreAnchorEmitter` shipped in `onde-store/store-server/anchor` and wired into `OndeNodeServer.start(...)`. `OndeNodeServerConfig.Builder` now defaults `timeAnchoring` to enabled with FreeTSA primary + DigiCert fallback at 24h cadence (D50.8). New `ProducerContext.writeLifecycleEvent(payload, schemaHash)` API exposes the lifecycle-emission path without breaking the by-reference codepath. Integration test `ServerAnchorIntegrationTest` exercises the full HTTP → DER → emitter → chain path through an in-process `MockTsaServer` (BC TSP behind JDK `HttpServer` on 127.0.0.1) and asserts the resulting chain leaf payload byte-equals `ExternalTimeAnchorCodec.encode(...)` for the same inputs. Operator-facing stderr notice fires on bundled defaults and stays silent under customer-configured TSAs (D50.10). New D50.7-D50.12 logged in spec Appendix D. Phase 9 broader-codec re-audit surfaced new finding F-18 (AggregationPartialCodec — same anti-pattern, deferred). |
+| F-18 | RESOLVED | 09.07.1.3 — `PartialAggregationEmitter` SPI + `DefaultPartialAggregationEmitter` production impl + `AggregationProducerProcessor.Builder.partialEmitter(...)` wiring landed in `onde-sdk-java-pro` (`onde-sdk-java-pro@40ece30`). The processor now fires `emitPartial(...)` after every persisted checkpoint on the live path AND once per replay during `recover()` with the deterministic last folded input hash (`PartialState.foldedInputHashes()`, in-memory accessor — on-disk format version stays at 1 per D44.5). The default emitter routes through `OndeRuntime.emitLifecycle(...)` — the same seam D47.1c shipped for F-16. Two ordering rules locked: D44.8 checkpoint-then-emit (emit failures log/meter and continue; checkpoint is durable source of truth); D44.9 restart-replay byte-determinism on the `AggregationPartial` proto payload. `Builder.partialEmitter(...)` defaults to `noop()` so existing call sites and 153 pre-existing SDK tests stay green. Four new tests in `AggregationPartialEmissionTest` (`onde-sdk-java-pro@f1fe677`) — checkpoint cardinality (3 inputs → 3 emissions), completion ordering, replay byte-identity, and synchronous checkpoint-then-emit observability — all green. `PartialAggregationStore` class doc updated for the two-codec architecture (`onde-sdk-java-pro@ee6a1cc`). D44.8 + D44.9 logged in `SPEC_DECISIONS.md` (`onde@028c5dd`) and absorbed into spec Appendix D (`onde@832635d`). Phase 6 broader-codec re-audit confirmed every lifecycle codec in `onde-protocol` now has at least one production caller — no new F-19 finding. |
 
 ## Audit methodology note (post-09.07.1.1)
 
@@ -864,9 +863,10 @@ through `MockTsaServer`).
 * **F-18 closed at 09.07.1.3.** `AggregationPartialCodec` now has a
   production caller via `DefaultPartialAggregationEmitter` wired into
   `AggregationProducerProcessor`; D44.8 + D44.9 lock checkpoint-then-emit
-  ordering and replay byte-determinism. Spec at v3.1.4. Phase 6
-  broader-codec re-audit clean — every lifecycle codec in
-  `onde-protocol` has at least one production caller; no F-19 surfaced.
+  ordering and replay byte-determinism. Spec baseline at v3.0 with D44.8
+  + D44.9 absorbed into Appendix D. Phase 6 broader-codec re-audit clean —
+  every lifecycle codec in `onde-protocol` has at least one production
+  caller; no F-19 surfaced.
 * **Zero blocking findings open.** F-7 is explicitly non-blocking with
   documented rationale.
 * **Cross-impl harness 28/28 three-way agreement** on the shared
@@ -898,7 +898,7 @@ but launch-blocking):
 * Push to remotes per `onde/docs/audit/push-checklist.md` (drafted
   by 09.07.5 Phase 6; operator runs the checklist as a deliberate
   batch).
-* Spec tag promotion (`v3.1.2` git tag in onde meta-repo) — gated
+* Spec tag promotion (`v3.0` git tag in onde meta-repo) — gated
   on push completion.
 * 07.01 Sonatype RC1 dry-run + drop + procedure documentation —
   the next prompt in the launch sequence.
@@ -906,11 +906,11 @@ but launch-blocking):
 
 ## Prompt-completion log
 
-- **09.06.5 (multi-segment Merkle, D43)** — closed 2026-05-09. v3.0.1
-  spec increment with full backward compatibility (D43.5 byte-identity);
+- **09.06.5 (multi-segment Merkle, D43)** — closed 2026-05-09. Absorbed
+  into spec baseline with full backward compatibility (D43.5 byte-identity);
   cross-impl harness 28/28 full agreement.
-- **09.08 (aggregation runtime, D44)** — closed 2026-05-09. v3.0.2 spec
-  increment shipping `ReorderBuffer` interface + Caffeine impl,
+- **09.08 (aggregation runtime, D44)** — closed 2026-05-09. Shipped
+  `ReorderBuffer` interface + Caffeine impl,
   `DeduplicationIndex` interface with Store-backed and Embedded impls,
   `AggregationPartial` lifecycle event, `Ordering.CAUSAL` /
   `Ordering.AGGREGATION` consumer runtimes,
@@ -918,15 +918,15 @@ but launch-blocking):
   the v0.1.0 §13.9 "Aggregation runtime" deferral. T13 CRDT gossip
   layer remains out of scope. End-to-end §T11 §12.1 payment workflow
   test passes against both `DeduplicationIndex` impls.
-- **09.09 (query index, D45)** — closed 2026-05-09. v3.0.3 spec increment
-  shipping the embedded RocksDB query index with three filter primitives
+- **09.09 (query index, D45)** — closed 2026-05-09. Shipped the
+  embedded RocksDB query index with three filter primitives
   (`eventType+time`, `schemaHash+time`, `seq range`), public
   `QueryBuilder`/`QueryResult` API, `IndexEntry` lifecycle event, and the
   `onde query` CLI subcommand. Closes the v0.1.0 §13.7 "Event query
   index" deferral. 1000-event corpus query correctness verified across
   all primitives.
-- **09.10 (node-to-node mTLS, D46)** — closed 2026-05-08. v3.0.4 spec
-  increment shipping ECDSA P-256 self-signed X.509 certs per node
+- **09.10 (node-to-node mTLS, D46)** — closed 2026-05-08. Shipped
+  ECDSA P-256 self-signed X.509 certs per node
   (D46.1), `TrustEstablishmentPolicy` PUBLIC strategy + TOFC default
   (D46.2), trust-store-as-Onde-log substrate with three new lifecycle
   events (D46.3), cert rotation with retire TTL (D46.5), cert
@@ -936,8 +936,8 @@ but launch-blocking):
   resolves F-9). CLI commands `onde rotate-node-key`, `onde trust
   list-nodes`, `onde trust revoke-node`, `onde cluster join` ship
   alongside. Closes the v0.1.0 §13.10 "Node-to-node mTLS" deferral.
-- **09.11 (annotation runtime, D47)** — closed 2026-05-08. v3.0.5 spec
-  increment shipping the `@OndeProducer` runtime (`ProducerInvoker`,
+- **09.11 (annotation runtime, D47)** — closed 2026-05-08. Shipped
+  the `@OndeProducer` runtime (`ProducerInvoker`,
   D47.1, distinct from `AggregationProducerProcessor`), the extended
   `@OndeConsumer` dispatcher (D47.2, with `ConsumerCheckpointer` +
   error reporter for `consumer.error` lifecycle events),
@@ -948,10 +948,8 @@ but launch-blocking):
   `ProducerRegistered` + `ConsumerError` lifecycle events. Resolves
   M1. Phase 8 byte-identity test proves the annotation runtime is a
   thin wrapper over `HashComputer`, never a parallel implementation.
-  Used spec slot v3.0.5 because v3.0.4 was already taken by 09.10
-  (deviation from prompt's stated "v3.0.3 → v3.0.4").
 - **09.11.0a (Spring Boot starter, D47.4 revised)** — closed
-  2026-05-09. v3.0.6 spec increment closing 09.11 deviation 3 by
+  2026-05-09. Closes 09.11 deviation 3 by
   shipping `onde-sdk-java-pro-spring-boot-starter` as a separate
   sibling repository (`aryamind-tech/onde-sdk-java-pro-spring-boot-starter`,
   Maven coordinate `io.onde:onde-sdk-java-pro-spring-boot-starter`).
@@ -968,7 +966,7 @@ but launch-blocking):
   GitHub is pending. See the new "09.11 deviation 3" RESOLVED entry
   above for the full commit list across the four touched repos.
 - **09.11.1 (ChainHead seq + HLC correction)** — closed 2026-05-10.
-  v3.0.6.1 spec increment closing 09.11 deviation 5. Phase 0
+  Closes 09.11 deviation 5. Phase 0
   reconnaissance disambiguated: `ChainHead.producerSeq()` IS read by
   `ProducerInvoker.java:144` (`prev.producerSeq() + 1`), so Case B
   applies (wire real values), not Case A (simplify ChainHead).
@@ -981,8 +979,8 @@ but launch-blocking):
   `onde-sdk-java-pro`. Local-only commits. See the new "09.11
   deviation 5" RESOLVED entry above for the resolution detail.
 - **09.02.1 (WASM cross-impl conformance)** — closed 2026-05-09.
-  v3.0.7 spec increment shipping the WASM third leg of the cross-impl
-  harness (D-CC1..D-CC4). Phase 2 added a Node.js conformance wrapper
+  Shipped the WASM third leg of the cross-impl harness
+  (D-CC1..D-CC4). Phase 2 added a Node.js conformance wrapper
   in `onde-verify-wasm/tests/conformance/conformance.js` that consumes
   `wasm-pack build --target nodejs --features wasm` output and asserts
   byte-identical PASS/FAIL against the shared 28-fixture corpus in
@@ -1014,27 +1012,25 @@ but launch-blocking):
   language discipline across positioning layers),
   `onde/docs/SPEC_DECISIONS.md` (D48 cross-reference entry consolidating
   D44–D47 + D49–D52 as the v0.1.0 commercial layer architecture),
-  `onde/docs/onde_technical_spec_v3.0.md` (document version bump
-  v3.0.11 → v3.1.0 with filename preserved per user direction; §13
+  `onde/docs/onde_technical_spec_v3.0.md` (§13
   cleanup removing shipped §13.7 / §13.9 / §13.10 entries, rewriting
   §13.1 Onde Connect with explicit v0.2.0 commitment, reframing §13.2
   Onde Contracts as cryptographic evidence for algorithmic decisions,
   adding §13.12 privacy / selective disclosure and §13.13 anomaly
   detection module deferred entries; Appendix B D48 row added; Appendix D
-  v3.0.x churn replaced with single cumulative v3.1.0 entry covering
+  consolidated to a chronological decision-history table covering
   D43–D52 + D-CC + D48 plus strategic positioning lock; OWP cross-ref
-  v1.0.0 / v1.0.2 mentions in §4.1 updated to v1.1.1),
+  in §4.1 reflects the current `OWP_SPECIFICATION.md` version),
   `onde-verify-python/findings.md` (M1 RESOLVED reaffirmed; M2 surfaced
   for 09.07; M3 RESOLVED reaffirmed; spec hygiene m1–m5 surfaced for
-  09.07; this closure entry). OWP_SPECIFICATION already at v1.1.1 with
+  09.07; this closure entry). OWP_SPECIFICATION already carries
   multi-party + anchor verification step from 09.13 / 09.14; no
   backfill required. §6.2 verified coherent as a single-party →
   multi-party → consumer modes → aggregation → persistence narrative;
   no rewrite required. Local-only commits per operator override (no
-  push). v3.1.0 spec tag NOT cut — tagging gated on 09.07 alignment
+  push). Spec baseline stays v3.0; tagging gated on 09.07 alignment
   audit closure plus the additional validation gate items per existing
-  methodology, per the prompt's anti-pattern rule "Don't tag v3.1.0
-  in this prompt".
+  methodology.
 
 
 ---
@@ -1046,8 +1042,8 @@ but launch-blocking):
 - **Witness-side scope (Phases 1, 3, 4, 5, 6, 7 of prompt 09.05): RESOLVED 2026-05-09.**
   Implemented in `onde-witness` via the `io.onde.witness.core.resilience` package
   (decorators `ResilientEventSource` + `ResilientProofWriter`, `ResilienceConfig` record,
-  `WitnessMetrics` SPI with `MicrometerWitnessMetrics` impl, `RetryableClassifier`). Spec
-  patched to v3.1.2; D54 added to `onde/docs/SPEC_DECISIONS.md` capturing pattern selection,
+  `WitnessMetrics` SPI with `MicrometerWitnessMetrics` impl, `RetryableClassifier`).
+  D54 added to `onde/docs/SPEC_DECISIONS.md` capturing pattern selection,
   configuration surface, and metrics catalogue.
 
 - **SDK-side scope (Phase 2 of prompt 09.05 — gRPC client wrapping in `onde-sdk-java`):
@@ -1408,7 +1404,7 @@ inputs — the cross-impl conformance contract that the Java + Python
 + WASM verifiers all rely on. No test reaches DigiCert / FreeTSA /
 any real TSA endpoint (D50.9 — hard rule).
 
-Spec patched to v3.1.3 with new sections D50.7-D50.12. The Phase 9
+D50.7-D50.12 absorbed into spec Appendix D. The Phase 9
 broader-codec re-audit run as part of this prompt confirmed every
 other lifecycle codec in `onde-protocol` already has a production
 caller EXCEPT `AggregationPartialCodec` — logged as new finding F-18.
@@ -1507,8 +1503,8 @@ Validation: four new tests in `AggregationPartialEmissionTest`
 pro tests stay green; F-16 and F-17 wiring intact.
 
 `PartialAggregationStore` class doc updated for the two-codec
-architecture (`onde-sdk-java-pro@ee6a1cc`). Spec patched to v3.1.4
-(`onde@832635d`); D44.8 + D44.9 logged in `SPEC_DECISIONS.md`
+architecture (`onde-sdk-java-pro@ee6a1cc`). D44.8 + D44.9 absorbed
+into spec Appendix D (`onde@832635d`) and logged in `SPEC_DECISIONS.md`
 (`onde@028c5dd`).
 
 **Phase 6 broader-codec re-audit (run as part of this closure).**
