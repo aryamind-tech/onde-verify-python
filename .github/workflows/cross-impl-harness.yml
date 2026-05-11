@@ -83,13 +83,11 @@ jobs:
           GITHUB_ACTOR: ${{ github.actor }}
           # onde-verify's pom declares a <repositories> entry for
           # github-onde-protocol; its committed settings.xml binds the
-          # <server> id to ${env.GITHUB_TOKEN_READ}. ONDE_PACKAGES_PAT is
-          # NOT bound to this repo yet, but ONDE_CROSS_REPO_PAT's `repo`
-          # scope grants read access to GitHub Packages associated with
-          # the repo (confirmed empirically against
-          # maven.pkg.github.com/aryamind-tech/onde-protocol). GITHUB_TOKEN
-          # is also exported in case future steps need own-repo packages.
-          GITHUB_TOKEN_READ: ${{ secrets.ONDE_CROSS_REPO_PAT }}
+          # <server> id to ${env.GITHUB_TOKEN_READ}. ONDE_CROSS_REPO_PAT's
+          # `repo` scope did NOT grant GitHub Packages read in practice
+          # (401 against maven.pkg.github.com), so ONDE_PACKAGES_PAT is
+          # now bound to this repo as well.
+          GITHUB_TOKEN_READ: ${{ secrets.ONDE_PACKAGES_PAT }}
           GITHUB_TOKEN_WRITE: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # Build onde-verify with whatever it needs from local Maven cache or
