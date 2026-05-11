@@ -75,29 +75,6 @@ jobs:
           # design choice. Only cryptography (ECDSA primitive) and pytest
           # (test runner) are needed.
 
-      - name: Diagnose package auth
-        env:
-          GITHUB_ACTOR: ${{ github.actor }}
-          GITHUB_TOKEN_READ: ${{ secrets.ONDE_PACKAGES_PAT }}
-        run: |
-          # Strip any accidental whitespace, then test the same endpoint
-          # that Maven hits. Length is logged only as a sanity check —
-          # an empty/short secret here means the binding is broken.
-          T=$(printf '%s' "$GITHUB_TOKEN_READ" | tr -d '[:space:]')
-          echo "actor=$GITHUB_ACTOR length=${#T} prefix=${T:0:4}"
-          echo "--- Bearer auth:"
-          curl -sH "Authorization: Bearer $T" \
-            "https://maven.pkg.github.com/aryamind-tech/onde-protocol/ma/aryamind/onde/onde-protocol/0.1.0-SNAPSHOT/maven-metadata.xml" \
-            -o /dev/null -w "HTTP %{http_code}\n"
-          echo "--- token auth:"
-          curl -sH "Authorization: token $T" \
-            "https://maven.pkg.github.com/aryamind-tech/onde-protocol/ma/aryamind/onde/onde-protocol/0.1.0-SNAPSHOT/maven-metadata.xml" \
-            -o /dev/null -w "HTTP %{http_code}\n"
-          echo "--- BASIC auth:"
-          curl -s -u "$GITHUB_ACTOR:$T" \
-            "https://maven.pkg.github.com/aryamind-tech/onde-protocol/ma/aryamind/onde/onde-protocol/0.1.0-SNAPSHOT/maven-metadata.xml" \
-            -o /dev/null -w "HTTP %{http_code}\n"
-
       - name: Build prerequisite Apache 2.0 modules
         # onde-verify depends on onde-protocol; in CI we only build what
         # onde-verify pulls. If the dependency tree changes (e.g.
