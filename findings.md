@@ -1555,3 +1555,23 @@ starter exactly as they are; the starter build failure is the
 explicit signal that the visibility decision must land before
 07.01 Maven Central setup ships `onde-sdk-java-core 0.1.0` with a
 public-API contract that the starter then has to match.
+
+**RESOLVED 2026-05-11 via widening, ACCEPTED 2026-05-11 by operator**
+(LAUNCH.01 v2 Phase 1).
+
+`Pkcs11EventSigner.privateKey()` widened from package-private to
+public at `onde-sdk-java@cbba966`. Operator decision (recorded in
+LAUNCH.01 Phase 1): **ACCEPT**. Rationale: Spring starter
+`OndeAutoConfiguration` line 265 is a real production caller; the
+security invariant (HSM holds key material; method returns handle
+reference only) is preserved — the SunPKCS11 `PrivateKey` instance
+is a handle, not the underlying key material, regardless of how the
+handle is used. Javadoc updated to document the broader caller set
+(Witness, Store, Spring starter) and the security invariant
+explicitly. The starter rebuilds clean (`mvn clean install` BUILD
+SUCCESS, verified 2026-05-11). Of the three options listed above,
+option (1) was selected because it is the smallest diff, the
+caller set is bounded by D52 design intent, and the security
+invariant is genuinely preserved. Options (2) and (3) remain
+viable v0.1.x refactors if the public-API surface area becomes a
+real maintenance burden.
