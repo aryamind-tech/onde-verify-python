@@ -79,12 +79,24 @@ jobs:
         # onde-verify depends on onde-protocol; in CI we only build what
         # onde-verify pulls. If the dependency tree changes (e.g.
         # onde-sdk-java gets pulled in), extend this step.
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          # onde-verify's pom declares a <repositories> entry for
+          # github-onde-protocol; its committed settings.xml binds the
+          # <server> id to ${env.GITHUB_TOKEN_READ}. ONDE_PACKAGES_PAT is
+          # NOT bound to this repo yet, but ONDE_CROSS_REPO_PAT's `repo`
+          # scope grants read access to GitHub Packages associated with
+          # the repo (confirmed empirically against
+          # maven.pkg.github.com/aryamind-tech/onde-protocol). GITHUB_TOKEN
+          # is also exported in case future steps need own-repo packages.
+          GITHUB_TOKEN_READ: ${{ secrets.ONDE_CROSS_REPO_PAT }}
+          GITHUB_TOKEN_WRITE: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # Build onde-verify with whatever it needs from local Maven cache or
           # transitive resolution. Skip tests on the Java side — we're using
           # its CLI jar, not testing it here.
           cd onde-verify
-          mvn -DskipTests package -q
+          mvn -DskipTests -s settings.xml package -q
           # Confirm the shaded CLI jar exists where run_cross_impl.py expects it.
           ls -la target/onde-verify-*-cli.jar
 
